@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  History,
   CheckCircle2,
   CreditCard,
   FileText,
@@ -35,6 +36,7 @@ import {
 import { Pagination } from "@/components/ui/pagination";
 import type { PaginatedResponse } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { adminDateTime, UserActivityDialog } from "@/components/admin/user-activity";
 type Row = Record<string, unknown>;
 function AdminUserIdentity({ user }: { user: Row }) {
   const name = typeof user.name === "string" ? user.name.trim() : "";
@@ -273,6 +275,7 @@ export function AdminDashboard({
   const [page, setPage] = useState(1),
     [pageSize, setPageSize] = useState(20);
   const [pageQuery, setPageQuery] = useState("");
+  const [activityUserId, setActivityUserId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(q, 300);
   const paginatedSection = section === "courses" || section === "vocabulary";
   const requestPage = pageQuery === debouncedQuery ? page : 1;
@@ -297,6 +300,7 @@ export function AdminDashboard({
   const { data, loading, error, refresh } = useData<AdminData>(dataPath);
   useEffect(() => {
     setQ("");
+    setActivityUserId(null);
     setFilter("all");
     setPage(1);
     setPageSize(20);
@@ -519,7 +523,7 @@ export function AdminDashboard({
   const totalRecords = pageData?.pagination.total ?? rows.length;
   const columns =
     section === "users"
-      ? ["name", "email", "role", "banned"]
+      ? ["name", "email", "createdAt", "role", "banned"]
       : section === "courses"
         ? ["title", "level", "category", "published"]
         : section === "vocabulary"
@@ -585,7 +589,7 @@ export function AdminDashboard({
                         quiz: "Bài kiểm tra",
                         score: "Điểm",
                         total: "Tổng câu",
-                        createdAt: "Ngày tạo",
+                        createdAt: section === "users" ? "Thời gian đăng ký" : "Ngày tạo",
                         id: "Mã nội dung",
                       }[c] ||
                       c}
@@ -602,6 +606,8 @@ export function AdminDashboard({
                       {(section === "users" && c === "name") ||
                       (c === "user" && row[c] && typeof row[c] === "object") ? (
                         <AdminUserIdentity user={c === "user" ? row[c] as Row : row} />
+                      ) : section === "users" && c === "createdAt" ? (
+                        <time className="admin-registration-time" dateTime={String(row[c])} title="Giờ Việt Nam (UTC+7)">{adminDateTime(String(row[c]))}</time>
                       ) : typeof row[c] === "boolean" ? (
                         <Badge
                           className={
@@ -635,6 +641,13 @@ export function AdminDashboard({
                   {!readonly && (
                     <td>
                       <div className="flex-row">
+                        {section === "users" && (
+                          <Button variant="outline" size="sm"
+                            onClick={() => setActivityUserId(String(row.id))}
+                            aria-label={`Xem hoạt động hôm nay của ${row.name || row.email}`}>
+                            <History size={15} /> Hôm nay
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -684,6 +697,7 @@ export function AdminDashboard({
         Nội dung đã có học viên hoặc đang được dùng trong bài học được bảo vệ
         khi xóa.
       </p>
+      {activityUserId && <UserActivityDialog key={activityUserId} userId={activityUserId} onClose={() => setActivityUserId(null)} />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="cms-dialog">
           <DialogTitle>

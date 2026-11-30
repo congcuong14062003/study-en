@@ -636,6 +636,20 @@ svg {
   height: 40px;
   overflow: hidden;
 }
+.admin-registration-time { white-space: nowrap; }
+.admin-activity-dialog { width: min(92vw, 820px); }
+.admin-activity-user { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+.admin-activity-user p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.admin-activity-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.admin-activity-summary > div { padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.admin-activity-summary span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.admin-activity-dialog > .field-help { margin-bottom: 12px; }
+.admin-activity-list { list-style: none; padding: 0; margin-top: 16px; }
+.admin-activity-list li { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 16px 0; border-top: 1px solid var(--line); }
+.admin-activity-list time { color: var(--muted); font-size: 12px; min-width: 130px; }
+.admin-activity-list li > div { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+.admin-activity-list h3 { font-size: 14px; margin: 8px 0 4px; }
+.admin-activity-list p { color: var(--muted); font-size: 13px; }
 .preview-stats {
   display: flex;
   gap: 12px;

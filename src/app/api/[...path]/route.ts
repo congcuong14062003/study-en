@@ -35,6 +35,7 @@ import {
   speakingTranslation,
 } from "@/services/ai";
 import { adminRead, adminWrite } from "@/services/admin";
+import { adminUserActivity } from "@/services/admin-user-activity";
 import { finishStudy } from "@/services/study-time";
 import { paginationMeta, readPagination } from "@/lib/pagination";
 import { examCatalog, readExamAttempt, saveExamAnswers, startExam, submitExam } from "@/services/exams";
@@ -482,7 +483,13 @@ export async function GET(request: Request, { params }: Context) {
       }
       case "admin":
         await requireAdmin();
-        data = await adminRead(id || "dashboard", url.searchParams);
+        if (id === "users" && action) {
+          if (path.length !== 4 || path[3] !== "activity")
+            throw new ApiError("API không tồn tại.", 404);
+          data = await adminUserActivity(action);
+        } else {
+          data = await adminRead(id || "dashboard", url.searchParams);
+        }
         break;
       default:
         throw new ApiError("API không tồn tại.", 404);
