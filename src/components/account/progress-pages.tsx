@@ -20,7 +20,8 @@ import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useData } from "@/hooks/use-data";
-import { formatNumber, initials } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   PageHeading,
   StatCard,
@@ -479,7 +480,7 @@ export function Leaderboard({ userId }: { userId: string }) {
               <span className={`rank rank-${i + 1}`}>
                 {i < 3 ? <Trophy size={23} /> : i + 1}
               </span>
-              <span className="avatar">{u.image ? <img src={u.image} alt="" /> : initials(u.name)}</span>
+              <UserAvatar image={u.image} name={u.name} />
               <div>
                 <h3>
                   {u.name}

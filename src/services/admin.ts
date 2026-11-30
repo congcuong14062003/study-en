@@ -104,6 +104,7 @@ export async function adminRead(
           id: true,
           name: true,
           email: true,
+          image: true,
           role: true,
           banned: true,
           createdAt: true,
@@ -196,12 +197,12 @@ export async function adminRead(
       });
     case "subscriptions":
       return db.subscription.findMany({
-        include: { user: { select: { name: true, email: true } } },
+        include: { user: { select: { name: true, email: true, image: true } } },
       });
     case "reports":
       return db.quizAttempt.findMany({
         include: {
-          user: { select: { name: true } },
+          user: { select: { name: true, email: true, image: true } },
           quiz: { select: { title: true } },
         },
         take: 100,

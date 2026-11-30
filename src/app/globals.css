@@ -626,6 +626,16 @@ svg {
   font-weight: 800;
   flex-shrink: 0;
 }
+.admin-user-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-user-identity .avatar {
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+}
 .preview-stats {
   display: flex;
   gap: 12px;

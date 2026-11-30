@@ -19,6 +19,7 @@ import { useData } from "@/hooks/use-data";
 import { api, formatNumber } from "@/lib/utils";
 import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,20 @@ import { Pagination } from "@/components/ui/pagination";
 import type { PaginatedResponse } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 type Row = Record<string, unknown>;
+function AdminUserIdentity({ user }: { user: Row }) {
+  const name = typeof user.name === "string" ? user.name.trim() : "";
+  const email = typeof user.email === "string" ? user.email : "";
+  return (
+    <div className="admin-user-identity">
+      <UserAvatar
+        image={typeof user.image === "string" ? user.image : null}
+        name={name || email}
+      />
+      <span>{name || email || "Học viên"}</span>
+    </div>
+  );
+}
+
 type Summary = {
   users: number;
   active: number;
@@ -584,7 +599,10 @@ export function AdminDashboard({
                 <tr key={String(row.id)}>
                   {columns.map((c) => (
                     <td key={c}>
-                      {typeof row[c] === "boolean" ? (
+                      {(section === "users" && c === "name") ||
+                      (c === "user" && row[c] && typeof row[c] === "object") ? (
+                        <AdminUserIdentity user={c === "user" ? row[c] as Row : row} />
+                      ) : typeof row[c] === "boolean" ? (
                         <Badge
                           className={
                             row[c]
