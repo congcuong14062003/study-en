@@ -90,7 +90,10 @@ export function WordMatch({ words, onComplete }: { words: Vocabulary[]; onComple
               key={word.id}
               disabled={matched.includes(word.id)}
               className={`${wordId === word.id ? "selected" : ""} ${matched.includes(word.id) ? "matched" : ""}`}
-              onClick={() => setWordId(word.id)}
+              onClick={() => {
+                setWordId(word.id);
+                if (word.language === "zh") speak(word.word, "zh-CN", 0.9);
+              }}
             >
               {matched.includes(word.id) && <Check size={15} />}
               <strong>{word.word}</strong>
