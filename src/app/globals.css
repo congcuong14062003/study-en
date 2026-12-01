@@ -7637,8 +7637,19 @@ tbody > tr:hover {
     padding: 9px;
     min-height: 56px;
   }
-  .match-board button small {
+  .match-board button small:not(.match-pinyin) {
     display: none;
+  }
+  .match-board.chinese-match-board button {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .match-board.chinese-match-board button .match-pinyin {
+    display: block;
+    flex: 0 0 100%;
+    margin-left: 0;
+    font-size: 14px;
+    overflow-wrap: anywhere;
   }
   .sentence-dropzone {
     min-height: 130px;
