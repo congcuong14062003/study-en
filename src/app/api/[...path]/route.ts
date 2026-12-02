@@ -36,6 +36,7 @@ import {
 } from "@/services/ai";
 import { adminRead, adminWrite } from "@/services/admin";
 import { adminUserActivity } from "@/services/admin-user-activity";
+import { adminUserHistory } from "@/services/admin-user-history";
 import { finishStudy } from "@/services/study-time";
 import { paginationMeta, readPagination } from "@/lib/pagination";
 import { examCatalog, readExamAttempt, saveExamAnswers, startExam, submitExam } from "@/services/exams";
@@ -484,9 +485,11 @@ export async function GET(request: Request, { params }: Context) {
       case "admin":
         await requireAdmin();
         if (id === "users" && action) {
-          if (path.length !== 4 || path[3] !== "activity")
+          if (path.length !== 4 || !["activity", "history"].includes(path[3]))
             throw new ApiError("API không tồn tại.", 404);
-          data = await adminUserActivity(action);
+          data = path[3] === "history"
+            ? await adminUserHistory(action, url.searchParams.get("before") ?? undefined)
+            : await adminUserActivity(action, url.searchParams.get("date") ?? undefined);
         } else {
           data = await adminRead(id || "dashboard", url.searchParams);
         }

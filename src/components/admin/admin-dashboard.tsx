@@ -644,8 +644,8 @@ export function AdminDashboard({
                         {section === "users" && (
                           <Button variant="outline" size="sm"
                             onClick={() => setActivityUserId(String(row.id))}
-                            aria-label={`Xem hoạt động hôm nay của ${row.name || row.email}`}>
-                            <History size={15} /> Hôm nay
+                            aria-label={`Xem lịch sử học của ${row.name || row.email}`}>
+                            <History size={15} /> Lịch sử học
                           </Button>
                         )}
                         <Button

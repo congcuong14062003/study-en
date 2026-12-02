@@ -1,16 +1,20 @@
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/security";
-import { vietnamDayRange, type AdminUserActivity } from "@/lib/admin-activity";
+import { activityDateRange, vietnamDayRange, type AdminUserActivity } from "@/lib/admin-activity";
 
 // Called only after the admin API has checked requireAdmin().
-export async function adminUserActivity(userId: string): Promise<AdminUserActivity> {
-  const { date, start, end } = vietnamDayRange();
+export async function adminUserActivity(userId: string, selectedDate?: string): Promise<AdminUserActivity> {
+  const range = selectedDate === undefined ? vietnamDayRange() : activityDateRange(selectedDate);
+  if (!range) throw new ApiError("Ngày không hợp lệ. Dùng định dạng YYYY-MM-DD.");
+  const { date, start, end } = range;
   const today = { gte: start, lt: end };
   const user = await db.user.findUnique({
     where: { id: userId },
     select: { id: true, name: true, email: true, image: true, createdAt: true },
   });
   if (!user) throw new ApiError("Không tìm thấy học viên.", 404);
+  if (date < vietnamDayRange(user.createdAt).date || date > vietnamDayRange().date)
+    throw new ApiError("Chọn ngày từ lúc tạo tài khoản đến hôm nay.");
   const limit = 200;
   const [goal, sessions, lessons, reviews, quizzes, writings, exams, conversations] = await Promise.all([
     db.dailyGoal.findUnique({ where: { userId_date: { userId, date } }, select: { seconds: true, xp: true } }),
@@ -83,7 +87,7 @@ export async function adminUserActivity(userId: string): Promise<AdminUserActivi
       add(`exam-submit-${e.id}`, e.submittedAt, "Luyện đề", e.paper.title, `Đã nộp · ${e.score ?? 0}/${e.total} câu đúng`);
   }
   for (const c of conversations) add(`ai-${c.id}`, c.messages[0].createdAt, "Luyện cùng AI", c.title || "Hội thoại AI",
-    `${c._count.messages} tin nhắn của học viên hôm nay`);
+    `${c._count.messages} tin nhắn của học viên trong ngày`);
   events.sort((a, b) => b.at.localeCompare(a.at));
   return {
     date, user: { ...user, createdAt: user.createdAt.toISOString() },

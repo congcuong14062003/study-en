@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { vietnamDayRange } from "../src/lib/admin-activity";
+import { activityDateRange, vietnamDayRange } from "../src/lib/admin-activity";
 import { db } from "../src/lib/db";
 import { adminUserActivity } from "../src/services/admin-user-activity";
 
@@ -97,4 +97,22 @@ test("unknown learners return 404 without reading activity", async (t) => {
   const calls = fixture(t, { user: null });
   await assert.rejects(() => adminUserActivity("missing"), (error: unknown) => (error as { status: number }).status === 404);
   assert.equal(calls.length, 1);
+});
+
+test("selected dates use Vietnam day boundaries instead of today's date", async (t) => {
+  const calls = fixture(t);
+  const data = await adminUserActivity("learner", "2026-02-28");
+  assert.equal(data.date, "2026-02-28");
+  const where = calls.find((c) => c.model === "vocabularyReview")!.args.where as { reviewedAt: { gte: Date; lt: Date } };
+  assert.equal(where.reviewedAt.gte.toISOString(), "2026-02-27T17:00:00.000Z");
+  assert.equal(where.reviewedAt.lt.toISOString(), "2026-02-28T17:00:00.000Z");
+});
+
+test("date selection rejects impossible dates, future dates and days before registration", async (t) => {
+  fixture(t);
+  for (const date of ["2026-02-30", "2026-13-01", "02/12/2026", "", "2026-2-01", "2025-12-31", "9999-01-01"]) {
+    await assert.rejects(() => adminUserActivity("learner", date), (error: unknown) => (error as { status: number }).status === 400);
+  }
+  assert.equal(activityDateRange("2026-02-29"), null);
+  assert.ok(activityDateRange("2024-02-29"));
 });
