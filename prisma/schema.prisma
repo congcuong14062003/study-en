@@ -456,6 +456,7 @@ model Payment {
   userId String
   providerId String @unique
   amount Int
+  receivedAmount Decimal? @db.Decimal(16, 0)
   currency String @default("VND")
   status String
   createdAt DateTime @default(now())

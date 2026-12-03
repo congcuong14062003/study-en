@@ -45,7 +45,8 @@ export function TransferDetails({ order }: { order: TransferOrder }) {
       {qrUrl && <BankQr key={qrUrl} url={qrUrl} />}
       <dl className="transfer-facts">
         <div><dt>Gói</dt><dd>Premium · {order.period === "yearly" ? "12 tháng" : "1 tháng"}</dd></div>
-        <div><dt>Số tiền cần chuyển</dt><dd className="transfer-amount">{formatNumber(order.amount)}₫</dd></div>
+        <div><dt>Giá của đơn</dt><dd className="transfer-amount">{formatNumber(order.amount)}₫</dd></div>
+        {order.receivedAmount != null && <div><dt>Số tiền thực nhận</dt><dd>{formatNumber(Number(order.receivedAmount))}₫</dd></div>}
         <div><dt>Ngân hàng</dt><dd>{order.bankName}</dd></div>
         <div><dt>Chủ tài khoản</dt><dd>{order.accountName}</dd></div>
         <div><dt>Số tài khoản</dt><dd>{order.accountNumber} <Button size="icon" variant="ghost" aria-label="Sao chép số tài khoản" onClick={() => void copy(order.accountNumber || "")}><Copy size={15} /></Button></dd></div>
@@ -85,7 +86,7 @@ function LearnerOrder({ order, automatic, onChange }: { order: TransferOrder; au
   return <Card className="section-card">
     <TransferDetails order={order} />
     {automatic && order.status === "awaiting_transfer" && <div className="payment-report">
-      <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Sau khi bạn chuyển đúng số tiền và mã đơn, Premium sẽ tự mở. Trang này tự cập nhật.</p>
+      <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Premium sẽ tự mở khi nhận được giao dịch có đúng mã đơn. Trang này tự cập nhật.</p>
       <div className="payment-actions">
         <Button variant="outline" aria-expanded={showManualReview} onClick={() => setShowManualReview((visible) => !visible)}>Đã chuyển nhưng chưa thấy cập nhật</Button>
         <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>
@@ -133,7 +134,7 @@ export function BillingPage() {
     setBusy(true);
     try {
       const order = await api<TransferOrder>("/billing/orders", { method: "POST", body: JSON.stringify({ period }) });
-      setSelected(order.id); account.refresh(); toast.success("Đơn đã sẵn sàng. Hãy chuyển đúng số tiền và mã đơn.");
+      setSelected(order.id); account.refresh(); toast.success("Đơn đã sẵn sàng. Quét QR để điền thông tin chuyển khoản.");
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   }

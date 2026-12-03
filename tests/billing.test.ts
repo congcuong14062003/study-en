@@ -111,10 +111,10 @@ test("SePay checks the webhook key and extracts a single EM code even when SePay
   assert.equal(sepayOrderReference({ ...transaction, content: "XEM0123456789ABC" }), null);
 });
 
-test("SePay activates a matching order once and preserves the existing Premium term", async (t) => {
+test("SePay accepts an amount different from the price, records it and extends Premium once", async (t) => {
   const config = { apiKey: "test", gateway: "vietcombank", bankCode: "970436", accountNumber: "00123456" };
   const transaction = sepayTransactionSchema.parse({
-    id: 123, gateway: "Vietcombank", accountNumber: config.accountNumber, transferType: "in", transferAmount: 199000,
+    id: 123, gateway: "Vietcombank", accountNumber: config.accountNumber, transferType: "in", transferAmount: 2000,
     code: null, content: "NAPAS EM0123456789AB chuyen tien", referenceCode: "ft-test",
   });
   const order = {
@@ -148,13 +148,17 @@ test("SePay activates a matching order once and preserves the existing Premium t
 
   assert.equal((await reconcileSepayTransfer({ ...transaction, transferType: "out" }, config)).status, "outgoing");
   assert.equal((await reconcileSepayTransfer({ ...transaction, accountNumber: "wrong" }, config)).status, "receiver_mismatch");
-  assert.equal((await reconcileSepayTransfer({ ...transaction, transferAmount: 198000 }, config)).status, "amount_mismatch");
+  assert.equal(sepayTransactionSchema.safeParse({ ...transaction, transferAmount: 0 }).success, false);
   assert.equal(paymentUpdates, 0);
-  assert.equal((await reconcileSepayTransfer(transaction, config)).status, "paid");
+  const outcome = await reconcileSepayTransfer(transaction, config);
+  assert.equal(outcome.status, "paid");
+  if (outcome.status === "paid") assert.equal(outcome.email.amount, 2000);
   assert.equal((await reconcileSepayTransfer(transaction, config)).status, "duplicate");
   assert.equal(paymentUpdates, 1);
   assert.equal(notificationCount, 1);
   assert.equal(reconciledData.sepayTransactionId, "123");
   assert.equal(reconciledData.bankTransactionId, "FT-TEST");
+  assert.equal(reconciledData.receivedAmount, 2000);
+  assert.equal(order.amount, 199000);
   assert.deepEqual(newExpiry, new Date("2099-02-28T09:15:00Z"));
 });

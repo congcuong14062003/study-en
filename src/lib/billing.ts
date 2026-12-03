@@ -41,6 +41,7 @@ export const defaultBillingSettings: BillingSettings = {
 };
 export type TransferOrder = {
   id: string; providerId: string; userId: string; amount: number; currency: string;
+  receivedAmount: string | null;
   status: string; period: string | null; bankName: string | null; accountName: string | null;
   bankCode: string | null; qrCodeUrl: string | null;
   accountNumber: string | null; instructions: string | null; qrImageId: string | null;

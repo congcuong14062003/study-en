@@ -79,7 +79,7 @@ export async function sendPremiumActivatedEmail(input: {
       `Xin chào ${input.learnerName || "bạn"},`,
       "Khoản thanh toán Premium của bạn đã được xác nhận.",
       `Mã đơn: ${input.providerId}`,
-      `Số tiền: ${input.amount.toLocaleString("vi-VN")} VND`,
+      `Số tiền thực nhận: ${input.amount.toLocaleString("vi-VN")} VND`,
       validity,
       `Vào trang gói học: ${appUrl("/billing")}`,
       "Cảm ơn bạn đã đồng hành cùng EnglishMaster.",

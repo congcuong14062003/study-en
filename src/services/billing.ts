@@ -13,7 +13,7 @@ const method = "bank_transfer";
 const openStatuses = ["awaiting_transfer", "pending_review"];
 // Do not return image bytes or internal bank reconciliation references to learners.
 const orderSelect = {
-  id: true, providerId: true, userId: true, amount: true, currency: true, status: true,
+  id: true, providerId: true, userId: true, amount: true, receivedAmount: true, currency: true, status: true,
   period: true, bankName: true, bankCode: true, qrCodeUrl: true, accountName: true, accountNumber: true, instructions: true,
   qrImageId: true, receiptId: true, transferNote: true, reportedAt: true, reviewedAt: true,
   reviewNote: true, createdAt: true, premiumUntil: true,
@@ -166,12 +166,13 @@ async function activatePremium(
   order: Payment,
   user: { role: string; name: string | null; email: string; subscription: { plan: string; status: string; currentPeriodEnd: Date | null } | null },
   reconciliation: Pick<Payment, "bankTransactionId" | "reviewedBy" | "reviewNote"> & { sepayTransactionId?: string },
+  receivedAmount: number,
   now: Date,
 ) {
   const period = billingPeriodSchema.parse(order.period);
   const end = premiumExtension(user.subscription, period, now);
   const payment = await tx.payment.update({ where: { id: order.id }, data: {
-    ...reconciliation, status: "paid", reviewedAt: now, premiumUntil: end,
+    ...reconciliation, receivedAmount, status: "paid", reviewedAt: now, premiumUntil: end,
   }, select: orderSelect });
   await tx.subscription.upsert({ where: { userId: order.userId },
     create: { userId: order.userId, plan: "PREMIUM", status: "active", currentPeriodEnd: end },
@@ -184,7 +185,7 @@ async function activatePremium(
     payment,
     email: {
       providerId: order.providerId,
-      amount: order.amount,
+      amount: receivedAmount,
       learnerName: user.name,
       learnerEmail: user.email,
       premiumUntil: end,
@@ -232,13 +233,12 @@ export async function reconcileSepayTransfer(
         return { status: "order_not_open" } as const;
       }
       if (!isSepayReceiver(order, config)) return { status: "receiver_mismatch" } as const;
-      if (order.amount !== transaction.transferAmount) return { status: "amount_mismatch" } as const;
       const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
       if (user.banned) return { status: "account_locked" } as const;
 
       const { email } = await activatePremium(tx, order, user, {
         bankTransactionId, sepayTransactionId, reviewedBy: null, reviewNote: "Đã đối soát tự động qua SePay.",
-      }, new Date());
+      }, transaction.transferAmount, new Date());
       return { status: "paid", email } as const;
     });
   } catch (error) {
@@ -282,7 +282,7 @@ export async function reviewTransferOrder(adminId: string, id: string, raw: unkn
     if (user.banned) throw new ApiError("Tài khoản này đang bị khóa. Hãy kiểm tra trước khi mở gói.", 409);
     return activatePremium(tx, order, user, {
       bankTransactionId: decision.bankTransactionId, reviewedBy: adminId, reviewNote: decision.reviewNote,
-    }, now);
+    }, decision.receivedAmount, now);
   });
   if (outcome.email) await notifyPremiumActivated(outcome.email);
   return outcome.payment;
