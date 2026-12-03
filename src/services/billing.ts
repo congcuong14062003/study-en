@@ -3,20 +3,24 @@ import { premiumSalesOpen } from "@/lib/premium-sales";
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/security";
 import { lockUser } from "./learning";
-import { billingOrderPath, billingPeriodSchema, billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, premiumExtension, transferReportSchema, vietQrUrl } from "@/lib/billing";
+import { billingOrderPath, billingPeriodSchema, billingSettingsSchema, defaultBillingSettings, isAwaitingTransfer, isOpenTransferOrder, openTransferStatuses, paymentReviewSchema, paymentStatusLabels, premiumExtension, remainingTransferAmount, transferReportSchema, vietQrUrl } from "@/lib/billing";
 import { paginationMeta, readPagination } from "@/lib/pagination";
 import { sendBillingReviewEmail, sendPremiumActivatedEmail, sendPremiumPaymentAdminEmail } from "@/lib/billing-email";
 import { sepayConfig, sepayOrderReference, type SepayTransaction } from "@/lib/sepay";
 import { Prisma, type Payment } from "@prisma/client";
 
 const method = "bank_transfer";
-const openStatuses = ["awaiting_transfer", "pending_review"];
+const refundSelect = {
+  id: true, amount: true, status: true, bankName: true, accountLast4: true,
+  reviewNote: true, refundedAt: true, createdAt: true,
+} satisfies Prisma.PaymentRefundSelect;
 // Do not return image bytes or internal bank reconciliation references to learners.
 const orderSelect = {
   id: true, providerId: true, userId: true, amount: true, receivedAmount: true, currency: true, status: true,
   period: true, bankName: true, bankCode: true, qrCodeUrl: true, accountName: true, accountNumber: true, instructions: true,
   qrImageId: true, receiptId: true, transferNote: true, reportedAt: true, reviewedAt: true,
   reviewNote: true, createdAt: true, premiumUntil: true,
+  refunds: { orderBy: { createdAt: "desc" }, select: refundSelect },
 } satisfies Prisma.PaymentSelect;
 const settingsSelect = {
   enabled: true, bankName: true, bankCode: true, accountName: true, accountNumber: true, instructions: true,
@@ -60,7 +64,7 @@ export async function createTransferOrder(userId: string, raw: unknown) {
   const period = billingPeriodSchema.parse(raw);
   return db.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    const existing = await tx.payment.findFirst({ where: { userId, method, status: { in: openStatuses } }, select: orderSelect });
+    const existing = await tx.payment.findFirst({ where: { userId, method, status: { in: openTransferStatuses } }, select: orderSelect });
     if (existing) return existing; // Repeated clicks must not create duplicate orders.
     const settings = await tx.bankTransferSettings.findUnique({ where: { id: "bank-transfer" } });
     if (!settings?.enabled)
@@ -91,9 +95,11 @@ export async function changeTransferOrder(userId: string, id: string, action: "r
     if (!order) throw new ApiError("Không tìm thấy đơn thanh toán.", 404);
     if (action === "report" && order.status === "pending_review") return { order, email: null };
     if (action === "cancel" && order.status === "cancelled") return { order, email: null };
-    if (order.status !== "awaiting_transfer" && !(action === "report" && order.status === "rejected"))
+    if (action === "cancel" && (order.status === "partially_paid" || Number(order.receivedAmount) > 0))
+      throw new ApiError("Đơn đã nhận một phần tiền. Hãy liên hệ quản trị viên nếu cần hỗ trợ.", 409);
+    if (!isAwaitingTransfer(order.status) && !(action === "report" && order.status === "rejected"))
       throw new ApiError("Không thể thay đổi đơn đã gửi đối soát hoặc đã được xử lý.", 409);
-    if (order.status === "rejected" && await tx.payment.findFirst({ where: { userId, method, status: { in: openStatuses } }, select: { id: true } }))
+    if (order.status === "rejected" && await tx.payment.findFirst({ where: { userId, method, status: { in: openTransferStatuses } }, select: { id: true } }))
       throw new ApiError("Bạn có đơn khác đang mở. Hãy liên hệ admin với mã đơn cũ để đối soát, không chuyển thêm tiền.", 409);
     const result = await tx.payment.update({ where: { id }, data: action === "report"
       ? { status: "pending_review", reportedAt: new Date(), transferNote: data!.transferNote }
@@ -102,7 +108,7 @@ export async function changeTransferOrder(userId: string, id: string, action: "r
       const admins = await tx.user.findMany({ where: { role: "ADMIN", banned: false }, select: { id: true } });
       await tx.notification.createMany({ data: admins.map((admin) => ({
         userId: admin.id, type: "payment", title: "Có đơn Premium chờ đối soát",
-        body: `${order.providerId} · ${order.amount.toLocaleString("vi-VN")} VND. Hãy kiểm tra tiền thực nhận trước khi duyệt.`, href: "/admin/subscriptions",
+        body: `${order.providerId} · Cần đối soát ${remainingTransferAmount(order).toLocaleString("vi-VN")} VND. Hãy kiểm tra tiền thực nhận trước khi duyệt.`, href: "/admin/subscriptions",
       })) });
       const learner = await tx.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
       return {
@@ -111,7 +117,7 @@ export async function changeTransferOrder(userId: string, id: string, action: "r
           ? {
               orderId: order.id,
               providerId: order.providerId,
-              amount: order.amount,
+              amount: remainingTransferAmount(order),
               learnerName: learner.name,
               learnerEmail: learner.email,
               reportedAt: result.reportedAt || new Date(),
@@ -138,7 +144,7 @@ export async function attachTransferReceipt(userId: string, id: string, image: {
     await lockUser(tx, userId);
     const order = await tx.payment.findFirst({ where: { id, userId, method } });
     if (!order) throw new ApiError("Không tìm thấy đơn thanh toán.", 404);
-    if (!["awaiting_transfer", "rejected"].includes(order.status)) throw new ApiError("Chỉ tải biên lai trước khi gửi yêu cầu đối soát.", 409);
+    if (!isAwaitingTransfer(order.status) && order.status !== "rejected") throw new ApiError("Chỉ tải biên lai trước khi gửi yêu cầu đối soát.", 409);
     const receipt = await tx.paymentImage.create({ data: { kind: "receipt", ...image } });
     const result = await tx.payment.update({ where: { id }, data: { receiptId: receipt.id }, select: orderSelect });
     if (order.receiptId) await tx.paymentImage.delete({ where: { id: order.receiptId } });
@@ -149,7 +155,8 @@ export async function adminBilling(search: URLSearchParams) {
   const status = search.get("status");
   const q = (search.get("q") || "").trim().slice(0, 100);
   const where: Prisma.PaymentWhereInput = { method,
-    ...(status && ["awaiting_transfer", "pending_review", "paid", "rejected", "cancelled"].includes(status) ? { status } : {}),
+    ...(status && Object.hasOwn(paymentStatusLabels, status) ? { status } : {}),
+    ...(status === "refund_pending" ? { refunds: { some: { status: { not: "completed" } } } } : {}),
     ...(q ? { OR: [
       { providerId: { contains: q, mode: "insensitive" } },
       { user: { email: { contains: q, mode: "insensitive" } } },
@@ -158,7 +165,14 @@ export async function adminBilling(search: URLSearchParams) {
   const { page, pageSize, skip } = readPagination(search, 20, 50);
   const [settings, orders, total, pendingCount] = await Promise.all([
     readBillingSettings(),
-    db.payment.findMany({ where, select: { ...orderSelect, bankTransactionId: true, sepayTransactionId: true, reviewedBy: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: "desc" }, skip, take: pageSize }),
+    db.payment.findMany({ where, select: {
+      ...orderSelect, bankTransactionId: true, sepayTransactionId: true, reviewedBy: true,
+      user: { select: { name: true, email: true } },
+      transfers: { orderBy: { createdAt: "asc" }, select: { id: true, amount: true, bankTransactionId: true, sepayTransactionId: true, createdAt: true } },
+      refunds: { orderBy: { createdAt: "desc" }, select: {
+        ...refundSelect, accountName: true, accountNumber: true, processingBy: true, processingAt: true, refundReference: true,
+      } },
+    }, orderBy: { createdAt: "desc" }, skip, take: pageSize }),
     db.payment.count({ where }), db.payment.count({ where: { method, status: "pending_review" } }),
   ]);
   return { settings, orders, pagination: paginationMeta(total, page, pageSize), pendingCount };
@@ -168,9 +182,10 @@ async function activatePremium(
   tx: Prisma.TransactionClient,
   order: Payment,
   user: { role: string; name: string | null; email: string; subscription: { plan: string; status: string; currentPeriodEnd: Date | null } | null },
-  reconciliation: Pick<Payment, "bankTransactionId" | "reviewedBy" | "reviewNote"> & { sepayTransactionId?: string },
+  reconciliation: TransferReferences & Pick<Payment, "reviewedBy" | "reviewNote">,
   receivedAmount: number,
   now: Date,
+  refundAmount?: number,
 ) {
   const period = billingPeriodSchema.parse(order.period);
   const end = premiumExtension(user.subscription, period, now);
@@ -193,6 +208,7 @@ async function activatePremium(
       period,
       renewed,
       amount: receivedAmount,
+      refundAmount,
       learnerName: user.name,
       learnerEmail: user.email,
       premiumUntil: end,
@@ -212,6 +228,20 @@ export async function notifyPremiumActivated(email: Parameters<typeof sendPremiu
   }
 }
 
+type TransferReferences = Pick<Payment, "bankTransactionId" | "sepayTransactionId">;
+
+async function transferWasUsed(client: Pick<Prisma.TransactionClient, "payment" | "paymentTransfer">, references: TransferReferences) {
+  const matches = [];
+  if (references.bankTransactionId) matches.push({ bankTransactionId: references.bankTransactionId });
+  if (references.sepayTransactionId) matches.push({ sepayTransactionId: references.sepayTransactionId });
+  const where = { OR: matches };
+  // Orders paid before the transfer ledger already reserve their references on Payment.
+  return Boolean(
+    await client.payment.findFirst({ where, select: { id: true } }) ||
+    await client.paymentTransfer.findFirst({ where, select: { id: true } }),
+  );
+}
+
 export async function reconcileSepayTransfer(
   transaction: SepayTransaction,
   config: NonNullable<ReturnType<typeof sepayConfig>>,
@@ -225,35 +255,42 @@ export async function reconcileSepayTransfer(
 
   const sepayTransactionId = String(transaction.id);
   const bankTransactionId = transaction.referenceCode || null;
-  const usedTransaction: Prisma.PaymentWhereInput = {
-    OR: [{ sepayTransactionId }, ...(bankTransactionId ? [{ bankTransactionId }] : [])],
-  };
+  const references = { bankTransactionId, sepayTransactionId };
   try {
     return await db.$transaction(async (tx) => {
       const target = await tx.payment.findUnique({ where: { providerId }, select: { userId: true } });
       if (!target) return { status: "order_not_found" } as const;
       await lockUser(tx, target.userId);
-      if (await tx.payment.findFirst({ where: usedTransaction, select: { id: true } })) {
+      if (await transferWasUsed(tx, references)) {
         return { status: "duplicate" } as const;
       }
       const order = await tx.payment.findUnique({ where: { providerId } });
-      if (!order || order.method !== method || order.currency !== "VND" || !openStatuses.includes(order.status)) {
+      if (!order || order.method !== method || order.currency !== "VND" || !isOpenTransferOrder(order.status)) {
         return { status: "order_not_open" } as const;
       }
       if (!isSepayReceiver(order, config)) return { status: "receiver_mismatch" } as const;
-      if (transaction.transferAmount !== order.amount) return { status: "amount_mismatch" } as const;
+      if (transaction.transferAmount !== remainingTransferAmount(order)) return { status: "amount_mismatch" } as const;
+      const hasPartialPayment = Number(order.receivedAmount) > 0;
+      // Match by bank reference when an earlier manual credit has no known SePay ID.
+      if (hasPartialPayment && !bankTransactionId && await tx.paymentTransfer.findFirst({
+        where: { paymentId: order.id, sepayTransactionId: null }, select: { id: true },
+      })) {
+        return { status: "missing_bank_reference" } as const;
+      }
       const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
       if (user.banned) return { status: "account_locked" } as const;
 
+      await tx.paymentTransfer.create({ data: { paymentId: order.id, amount: transaction.transferAmount, ...references } });
       const { email } = await activatePremium(tx, order, user, {
-        bankTransactionId, sepayTransactionId, reviewedBy: null, reviewNote: "Đã đối soát tự động qua SePay.",
-      }, transaction.transferAmount, new Date());
+        ...references, reviewedBy: null,
+        reviewNote: hasPartialPayment ? "Đã đối soát khoản chuyển còn lại qua SePay." : "Đã đối soát tự động qua SePay.",
+      }, order.amount, new Date());
       return { status: "paid", email } as const;
     });
   } catch (error) {
     // Two orders can be locked independently. The unique indexes arbitrate concurrent use of the same transfer.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" &&
-        await db.payment.findFirst({ where: usedTransaction, select: { id: true } })) {
+        await transferWasUsed(db, references)) {
       return { status: "duplicate" } as const;
     }
     throw error;
@@ -274,24 +311,94 @@ export async function reviewTransferOrder(adminId: string, id: string, raw: unkn
       if (order.bankTransactionId !== decision.bankTransactionId) throw new ApiError("Đơn đã được xác nhận bằng mã giao dịch khác.", 409);
       return { payment: await tx.payment.findUniqueOrThrow({ where: { id }, select: orderSelect }), email: null };
     }
-    if (order.status !== "pending_review") throw new ApiError("Chỉ xử lý đơn đang chờ đối soát.", 409);
-    if (decision.decision === "approve" && decision.receivedAmount !== order.amount)
-      throw new ApiError("Số tiền thực nhận phải khớp với số tiền của đơn.", 409);
+    const canRecordPayment = order.status === "partially_paid" && decision.decision !== "reject";
+    const canStartPartial = order.status === "awaiting_transfer" && decision.decision === "partial";
+    const canRecordOverpayment = decision.decision === "overpaid" && (order.status === "paid" || isOpenTransferOrder(order.status));
+    if (order.status !== "pending_review" && !canRecordPayment && !canStartPartial && !canRecordOverpayment)
+      throw new ApiError("Đơn hiện không ở trạng thái có thể đối soát.", 409);
+    const remaining = order.status === "paid" ? 0 : remainingTransferAmount(order);
+    if (decision.decision === "approve" && decision.receivedAmount !== remaining)
+      throw new ApiError("Số tiền của giao dịch phải khớp với số tiền còn lại của đơn.", 409);
+    if (decision.decision === "partial" && decision.receivedAmount >= remaining)
+      throw new ApiError("Khoản nhận một phần phải nhỏ hơn số tiền còn lại của đơn. Nếu đã nhận đủ, hãy chọn Đã nhận đủ tiền.", 409);
+    if (decision.decision === "overpaid" && decision.receivedAmount <= remaining)
+      throw new ApiError("Số tiền của giao dịch phải lớn hơn số tiền còn lại để ghi nhận khoản hoàn.", 409);
     const now = new Date();
     if (decision.decision === "reject") {
+      const hasPartialPayment = Number(order.receivedAmount) > 0;
       const result = await tx.payment.update({ where: { id }, data: {
-        status: "rejected", reviewedAt: now, reviewedBy: adminId, reviewNote: decision.reviewNote,
+        status: hasPartialPayment ? "partially_paid" : "rejected", reviewedAt: now, reviewedBy: adminId, reviewNote: decision.reviewNote,
       }, select: orderSelect });
-      await tx.notification.create({ data: { userId: order.userId, type: "payment", title: "Đơn Premium cần kiểm tra lại", body: `${order.providerId}: ${decision.reviewNote}`, href: "/billing" } });
+      await tx.notification.create({ data: {
+        userId: order.userId, type: "payment",
+        title: hasPartialPayment ? "Khoản chuyển bổ sung cần kiểm tra lại" : "Đơn Premium cần kiểm tra lại",
+        body: `${order.providerId}: ${decision.reviewNote}`, href: billingOrderPath(order.id),
+      } });
       return { payment: result, email: null };
     }
-    if (await tx.payment.findUnique({ where: { bankTransactionId: decision.bankTransactionId } }))
-      throw new ApiError("Mã giao dịch ngân hàng này đã được dùng cho đơn khác.", 409);
+    const loggedTransfer = await tx.sepayTransactionLog.findFirst({
+      where: {
+        orderCode: order.providerId, bankReference: decision.bankTransactionId,
+        amount: decision.receivedAmount,
+        status: decision.decision === "overpaid" ? { in: ["amount_mismatch", "order_not_open"] } : "amount_mismatch",
+      },
+      select: { id: true },
+    });
+    const references = { bankTransactionId: decision.bankTransactionId, sepayTransactionId: loggedTransfer?.id ?? null };
+    if (await transferWasUsed(tx, references))
+      throw new ApiError("Giao dịch này đã được ghi nhận.", 409);
     const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
-    if (user.banned) throw new ApiError("Tài khoản này đang bị khóa. Hãy kiểm tra trước khi mở gói.", 409);
+    if (user.banned && order.status !== "paid") throw new ApiError("Tài khoản này đang bị khóa. Hãy kiểm tra trước khi mở gói.", 409);
+    const transfer = await tx.paymentTransfer.create({
+      data: {
+        paymentId: order.id, amount: decision.receivedAmount, ...references, confirmedBy: adminId,
+      },
+      select: { id: true },
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
+        throw new ApiError("Giao dịch này đã được ghi nhận.", 409);
+      throw error;
+    });
+    if (loggedTransfer) {
+      await tx.sepayTransactionLog.update({
+        where: { id: loggedTransfer.id },
+        data: { status: decision.decision === "overpaid" ? "refund_pending" : decision.decision === "partial" ? "credited_partial" : "paid" },
+      });
+    }
+    if (decision.decision === "overpaid") {
+      const refundAmount = decision.receivedAmount - remaining;
+      const receivedAmount = Number(order.receivedAmount ?? (order.status === "paid" ? order.amount : 0)) + decision.receivedAmount;
+      await tx.paymentRefund.create({ data: { paymentId: order.id, transferId: transfer.id, amount: refundAmount } });
+      await tx.notification.create({ data: {
+        userId: order.userId, type: "payment", title: "Bổ sung tài khoản để nhận hoàn tiền",
+        body: `Đơn ${order.providerId} có ${refundAmount.toLocaleString("vi-VN")} VND cần hoàn. Mở chi tiết giao dịch để nhập tài khoản nhận tiền.`,
+        href: billingOrderPath(order.id),
+      } });
+      if (order.status === "paid") {
+        const payment = await tx.payment.update({ where: { id }, data: { receivedAmount }, select: orderSelect });
+        return { payment, email: null };
+      }
+      return activatePremium(tx, order, user, {
+        ...references, reviewedBy: adminId, reviewNote: decision.reviewNote,
+      }, receivedAmount, now, refundAmount);
+    }
+    if (decision.decision === "partial") {
+      const due = remaining - decision.receivedAmount;
+      const payment = await tx.payment.update({ where: { id }, data: {
+        status: "partially_paid", receivedAmount: order.amount - due,
+        qrCodeUrl: vietQrUrl(order, { amount: due, reference: order.providerId }),
+        reviewedBy: adminId, reviewedAt: now, reviewNote: decision.reviewNote,
+      }, select: orderSelect });
+      await tx.notification.create({ data: {
+        userId: order.userId, type: "payment", title: "Đơn Premium đã nhận một phần tiền",
+        body: `Đơn ${order.providerId} còn ${due.toLocaleString("vi-VN")} VND. Mở chi tiết đơn để thanh toán phần còn lại.`,
+        href: billingOrderPath(order.id),
+      } });
+      return { payment, email: null };
+    }
     return activatePremium(tx, order, user, {
-      bankTransactionId: decision.bankTransactionId, reviewedBy: adminId, reviewNote: decision.reviewNote,
-    }, decision.receivedAmount, now);
+      ...references, reviewedBy: adminId, reviewNote: decision.reviewNote,
+    }, order.amount, now);
   });
   if (outcome.email) await notifyPremiumActivated(outcome.email);
   return outcome.payment;

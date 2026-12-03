@@ -13,6 +13,13 @@ import { Pagination } from "@/components/ui/pagination";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { billingDate } from "./billing";
 
+const outcomeLabels: Partial<Record<SepayLogEntry["status"], string>> = {
+  paid: "Thành công",
+  credited_partial: "Đã nhận một phần",
+  refund_pending: "Chờ hoàn",
+  refunded: "Đã hoàn tiền",
+};
+
 export function AdminSepayTransactions() {
   const [status, setStatus] = useState("all");
   const [query, setQuery] = useState("");
@@ -31,6 +38,9 @@ export function AdminSepayTransactions() {
         <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
           <option value="all">Tất cả giao dịch</option>
           <option value="paid">Thành công</option>
+          <option value="credited_partial">Đã nhận một phần</option>
+          <option value="refund_pending">Chờ hoàn</option>
+          <option value="refunded">Đã hoàn tiền</option>
           <option value="failed">Không xác nhận được</option>
         </select>
       </label>
@@ -53,7 +63,7 @@ export function AdminSepayTransactions() {
               <td>{item.orderCode || "—"}</td>
               <td>{formatNumber(Number(item.amount))}₫</td>
               <td>{billingDate(item.receivedAt)}</td>
-              <td><Badge>{item.status === "paid" ? "Thành công" : "Không xác nhận được"}</Badge><br /><small>{sepayStatusLabels[item.status]}</small></td>
+              <td><Badge>{outcomeLabels[item.status] || "Không xác nhận được"}</Badge><br /><small>{sepayStatusLabels[item.status]}</small></td>
             </tr>
           ))}</tbody>
         </table>

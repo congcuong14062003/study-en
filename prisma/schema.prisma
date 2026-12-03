@@ -480,9 +480,44 @@ model Payment {
   bankTransactionId String? @unique
   sepayTransactionId String? @unique
   premiumUntil DateTime?
+  transfers PaymentTransfer[]
+  refunds PaymentRefund[]
   user User @relation(fields:[userId], references:[id], onDelete:Cascade)
   @@index([method,status,createdAt])
   @@index([userId,createdAt])
+}
+model PaymentTransfer {
+  id String @id @default(cuid())
+  paymentId String
+  amount Int
+  bankTransactionId String? @unique
+  sepayTransactionId String? @unique
+  confirmedBy String?
+  createdAt DateTime @default(now())
+  payment Payment @relation(fields:[paymentId], references:[id], onDelete:Cascade)
+  refund PaymentRefund?
+  @@index([paymentId, createdAt])
+}
+model PaymentRefund {
+  id String @id @default(cuid())
+  paymentId String
+  transferId String @unique
+  amount Int
+  status String @default("awaiting_details")
+  bankName String?
+  accountName String?
+  accountNumber String?
+  accountLast4 String?
+  reviewNote String?
+  processingBy String?
+  processingAt DateTime?
+  refundReference String? @unique
+  refundedAt DateTime?
+  createdAt DateTime @default(now())
+  payment Payment @relation(fields:[paymentId], references:[id], onDelete:Cascade)
+  transfer PaymentTransfer @relation(fields:[transferId], references:[id], onDelete:Cascade)
+  @@index([paymentId, createdAt])
+  @@index([status, createdAt])
 }
 model SepayTransactionLog {
   id String @id

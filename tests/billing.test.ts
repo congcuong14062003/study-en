@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, addPremiumMonths, premiumExtension, paymentImageType, vietQrUrl } from "../src/lib/billing";
+import { billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, refundRecipientSchema, refundReviewSchema, addPremiumMonths, premiumExtension, paymentImageType, vietQrUrl } from "../src/lib/billing";
 import { db } from "../src/lib/db";
-import { createTransferOrder, reconcileSepayTransfer } from "../src/services/billing";
+import { changeTransferOrder, createTransferOrder, reconcileSepayTransfer, reviewTransferOrder } from "../src/services/billing";
 import { hasSepayAuthorization, sepayOrderReference, sepayTransactionSchema } from "../src/lib/sepay";
 
 function stubTransaction(t: TestContext, tx: unknown) {
@@ -52,6 +52,20 @@ test("approving requires explicit confirmation and a bank reference; rejecting r
 test("calendar month extensions clamp month ends and preserve time, including leap years", () => {
   assert.equal(addPremiumMonths(new Date("2026-01-31T09:15:00Z"), 1).toISOString(), "2026-02-28T09:15:00.000Z");
   assert.equal(addPremiumMonths(new Date("2024-02-29T09:15:00Z"), 12).toISOString(), "2025-02-28T09:15:00.000Z");
+});
+
+test("refund details preserve leading zeros and each admin action requires confirmation", () => {
+  const recipient = { bankName: "MB Bank", accountName: "TEST OWNER", accountNumber: "0001 2345" };
+  assert.equal(refundRecipientSchema.safeParse({ ...recipient, confirmedOwner: false }).success, false);
+  assert.equal(refundRecipientSchema.parse({ ...recipient, confirmedOwner: true }).accountNumber, "00012345");
+  assert.equal(refundRecipientSchema.safeParse({ ...recipient, accountNumber: "https://test", confirmedOwner: true }).success, false);
+  assert.equal(refundReviewSchema.safeParse({ action: "start", confirmedRecipient: false }).success, false);
+  assert.equal(refundReviewSchema.safeParse({ action: "request_details", note: "Sai số tài khoản", confirmedNotSent: false }).success, false);
+  const completion = { action: "complete", amount: 21000, refundReference: " ft-refund ", confirmedSent: true };
+  const parsed = refundReviewSchema.parse(completion);
+  assert.equal(parsed.action === "complete" && parsed.refundReference, "FT-REFUND");
+  assert.equal(refundReviewSchema.safeParse({ ...completion, confirmedSent: false }).success, false);
+  assert.equal(refundReviewSchema.safeParse({ ...completion, amount: 0 }).success, false);
 });
 test("renewals extend a still-active term, restart expired terms, and never truncate lifetime Premium", () => {
   const now = new Date("2026-10-16T00:00:00Z");
@@ -141,6 +155,7 @@ test("SePay leaves underpaid and overpaid orders open and extends Premium once f
         return order;
       },
     },
+    paymentTransfer: { findFirst: async () => null, create: async () => {} },
     user: { findUniqueOrThrow: async () => user, update: async () => user },
     subscription: { upsert: async ({ update }: { update: { currentPeriodEnd: Date } }) => { newExpiry = update.currentPeriodEnd; } },
     notification: { create: async () => { notificationCount++; } },
@@ -168,4 +183,82 @@ test("SePay leaves underpaid and overpaid orders open and extends Premium once f
   assert.equal(reconciledData.receivedAmount, order.amount);
   assert.equal(order.amount, 199000);
   assert.deepEqual(newExpiry, new Date("2099-02-28T09:15:00Z"));
+});
+
+test("admin credits a short payment once, replaces the QR and SePay settles the exact balance", async (t) => {
+  const config = { apiKey: "test", gateway: "mbbank", bankCode: "970422", accountNumber: "00012345" };
+  const order = {
+    id: "order", userId: "learner", providerId: "EM0123456789AB", method: "bank_transfer", currency: "VND",
+    status: "awaiting_transfer", amount: 199000, receivedAmount: null as number | null, period: "monthly",
+    bankCode: config.bankCode, accountName: "TEST OWNER", accountNumber: config.accountNumber,
+    qrCodeUrl: null as string | null,
+  };
+  const first = sepayTransactionSchema.parse({
+    id: 401, gateway: "MBBank", accountNumber: config.accountNumber, transferType: "in",
+    transferAmount: 150000, content: order.providerId, referenceCode: "FT-FIRST",
+  });
+  const credits: { bankTransactionId?: string | null; sepayTransactionId?: string | null; amount: number }[] = [];
+  let extensions = 0;
+  let firstLogStatus = "amount_mismatch";
+  const messages: { title: string; href: string }[] = [];
+  const originalFind = db.payment.findFirst;
+  db.payment.findFirst = (async () => ({ userId: order.userId })) as typeof db.payment.findFirst;
+  t.after(() => { db.payment.findFirst = originalFind; });
+  stubTransaction(t, {
+    $queryRaw: async () => [],
+    payment: {
+      findFirst: async ({ where }: { where: { id?: string } }) => where.id === order.id ? order : null,
+      findUnique: async () => order,
+      findUniqueOrThrow: async () => order,
+      update: async ({ data }: { data: Partial<typeof order> }) => Object.assign(order, data),
+    },
+    paymentTransfer: {
+      findFirst: async ({ where }: { where: { OR?: Partial<(typeof credits)[number]>[]; sepayTransactionId?: null } }) =>
+        credits.find((credit) => where.OR
+          ? where.OR.some((ref) => Object.entries(ref).every(([key, value]) => credit[key as keyof typeof credit] === value))
+          : credit.sepayTransactionId == null),
+      create: async ({ data }: { data: (typeof credits)[number] }) => { credits.push(data); },
+    },
+    sepayTransactionLog: {
+      findFirst: async () => firstLogStatus === "amount_mismatch" ? { id: String(first.id) } : null,
+      update: async ({ data }: { data: { status: string } }) => { firstLogStatus = data.status; },
+    },
+    user: {
+      findUnique: async () => ({ role: "ADMIN", banned: false }),
+      findUniqueOrThrow: async () => ({ name: "Learner", role: "USER", email: "test@example.invalid", banned: false, subscription: null }),
+      update: async () => {},
+    },
+    subscription: { upsert: async () => { extensions++; } },
+    notification: { create: async ({ data }: { data: (typeof messages)[number] }) => { messages.push(data); } },
+  });
+
+  assert.equal((await reconcileSepayTransfer(first, config)).status, "amount_mismatch");
+  const partial = {
+    decision: "partial", bankTransactionId: first.referenceCode, receivedAmount: first.transferAmount, confirmedReceived: true,
+  };
+  await reviewTransferOrder("admin", order.id, partial);
+  assert.equal(order.status, "partially_paid");
+  assert.equal(order.receivedAmount, 150000);
+  assert.equal(extensions, 0);
+  const qr = new URL(order.qrCodeUrl!);
+  assert.equal(qr.searchParams.get("amount"), "49000");
+  assert.equal(qr.searchParams.get("addInfo"), order.providerId);
+  assert.equal(firstLogStatus, "credited_partial");
+  assert.equal(messages[0].href, "/billing?order=order");
+  await assert.rejects(reviewTransferOrder("admin", order.id, { ...partial, receivedAmount: 10000 }), /đã được ghi nhận/);
+  await assert.rejects(changeTransferOrder(order.userId, order.id, "cancel", {}), /đã nhận một phần/);
+
+  assert.equal((await reconcileSepayTransfer({ ...first, referenceCode: null }, config)).status, "duplicate");
+  assert.equal((await reconcileSepayTransfer({ ...first, id: 402 }, config)).status, "duplicate");
+  assert.deepEqual(credits.map((credit) => credit.amount), [150000]);
+  const balance = { ...first, id: 403, transferAmount: 49000, referenceCode: null };
+  assert.equal((await reconcileSepayTransfer({ ...balance, transferAmount: 49001 }, config)).status, "amount_mismatch");
+  const outcome = await reconcileSepayTransfer(balance, config);
+  assert.equal(outcome.status, "paid");
+  if (outcome.status === "paid") assert.equal(outcome.email.amount, 199000);
+  assert.equal((await reconcileSepayTransfer(balance, config)).status, "duplicate");
+  assert.equal(order.status, "paid");
+  assert.equal(order.receivedAmount, 199000);
+  assert.equal(extensions, 1);
+  assert.deepEqual(credits.map((credit) => credit.amount), [150000, 49000]);
 });

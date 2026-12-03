@@ -65,6 +65,7 @@ type PremiumPaymentEmail = {
   period: "monthly" | "yearly";
   renewed: boolean;
   amount: number;
+  refundAmount?: number;
   learnerName: string | null;
   learnerEmail: string;
   premiumUntil: Date | null;
@@ -75,6 +76,7 @@ function premiumPaymentDetails(input: PremiumPaymentEmail) {
     `Mã đơn: ${input.providerId}`,
     `Gói: Premium ${input.period === "yearly" ? "12 tháng" : "1 tháng"}`,
     `Số tiền thực nhận: ${input.amount.toLocaleString("vi-VN")} VND`,
+    ...(input.refundAmount ? [`Phần chuyển thừa cần hoàn: ${input.refundAmount.toLocaleString("vi-VN")} VND`] : []),
     input.premiumUntil
       ? `Gói có hiệu lực đến ${input.premiumUntil.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.`
       : "Gói Premium không giới hạn thời hạn.",
@@ -91,6 +93,7 @@ export async function sendPremiumActivatedEmail(input: PremiumPaymentEmail) {
       `Xin chào ${input.learnerName || "bạn"},`,
       "Khoản thanh toán Premium của bạn đã được xác nhận.",
       ...premiumPaymentDetails(input),
+      ...(input.refundAmount ? ["Mở chi tiết giao dịch bên dưới để nhập thông tin tài khoản nhận hoàn."] : []),
       `Xem chi tiết giao dịch: ${appUrl(billingOrderPath(input.orderId))}`,
       "Cảm ơn bạn đã đồng hành cùng StudyToMaster.",
     ].join("\n\n"),

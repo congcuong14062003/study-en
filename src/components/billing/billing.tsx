@@ -6,13 +6,14 @@ import { Copy, CreditCard, History, RefreshCw, ShieldCheck } from "lucide-react"
 import { toast } from "sonner";
 import { useData } from "@/hooks/use-data";
 import { api, formatNumber } from "@/lib/utils";
-import { isOpenTransferOrder, paymentStatusLabels, type BillingAccount, type BillingConfig, type TransferOrder } from "@/lib/billing";
+import { isAwaitingTransfer, isOpenTransferOrder, paymentStatusLabels, remainingTransferAmount, type BillingAccount, type BillingConfig, type TransferOrder } from "@/lib/billing";
 import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PageHeading } from "@/components/dashboard/dashboard";
 import { watchPaymentOrder } from "./payment-watcher";
+import { LearnerRefunds, PaymentPolicy } from "./billing-refunds";
 
 export function billingDate(value: string | null) {
   return value ? new Date(value).toLocaleString("vi-VN") : "—";
@@ -41,8 +42,10 @@ export function BankQr({ url, preview = false }: { url: string; preview?: boolea
   </div>;
 }
 export function TransferDetails({ order, showPaymentInstructions = true }: { order: TransferOrder; showPaymentInstructions?: boolean }) {
+  const remaining = remainingTransferAmount(order);
+  const hasPartialPayment = isOpenTransferOrder(order.status) && Number(order.receivedAmount) > 0;
   const qrUrl = showPaymentInstructions
-    ? order.qrCodeUrl || (order.qrImageId ? `/api/billing/images/${order.qrImageId}` : null)
+    ? order.qrCodeUrl || (!hasPartialPayment && order.qrImageId ? `/api/billing/images/${order.qrImageId}` : null)
     : null;
   return <div className="transfer-details">
     <div className="transfer-heading"><strong>{order.providerId}</strong><Badge>{paymentStatusLabels[order.status] || order.status}</Badge></div>
@@ -51,7 +54,8 @@ export function TransferDetails({ order, showPaymentInstructions = true }: { ord
       <dl className="transfer-facts">
         <div><dt>Gói</dt><dd>Premium · {order.period === "yearly" ? "12 tháng" : "1 tháng"}</dd></div>
         <div><dt>Giá của đơn</dt><dd className="transfer-amount">{formatNumber(order.amount)}₫</dd></div>
-        {order.receivedAmount != null && <div><dt>Số tiền thực nhận</dt><dd>{formatNumber(Number(order.receivedAmount))}₫</dd></div>}
+        {order.receivedAmount != null && <div><dt>{hasPartialPayment ? "Đã nhận" : "Số tiền thực nhận"}</dt><dd>{formatNumber(Number(order.receivedAmount))}₫</dd></div>}
+        {hasPartialPayment && <div><dt>Còn thiếu</dt><dd className="transfer-amount">{formatNumber(remaining)}₫</dd></div>}
         {order.bankName && <div><dt>Ngân hàng</dt><dd>{order.bankName}</dd></div>}
         {showPaymentInstructions && <>
           <div><dt>Chủ tài khoản</dt><dd>{order.accountName}</dd></div>
@@ -61,8 +65,8 @@ export function TransferDetails({ order, showPaymentInstructions = true }: { ord
       </dl>
     </div>
     {showPaymentInstructions && <p className="payment-warning">
-      {order.qrCodeUrl ? "QR đã điền sẵn thông tin chuyển khoản. " : "Nếu ứng dụng ngân hàng chưa điền sẵn, hãy nhập thông tin bên trên. "}
-      Kiểm tra người nhận và chuyển đúng <strong>{formatNumber(order.amount)}₫</strong> với nội dung <strong>{order.providerId}</strong>.
+      {qrUrl ? hasPartialPayment ? "Quét QR mới để thanh toán phần còn thiếu. " : "QR đã điền sẵn thông tin chuyển khoản. " : "Hãy nhập thông tin chuyển khoản bên trên. "}
+      Kiểm tra người nhận và chuyển đúng <strong>{formatNumber(remaining)}₫</strong> với nội dung <strong>{order.providerId}</strong>.
       {order.status === "awaiting_transfer" && " Nếu đã chuyển sai số tiền, hãy liên hệ hỗ trợ để đối soát trước khi chuyển thêm."}
     </p>}
     {showPaymentInstructions && order.instructions && <p className="payment-instructions">{order.instructions}</p>}
@@ -77,8 +81,9 @@ function LearnerOrder({ order, automatic, checkout = false, onChange }: { order:
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [showManualReview, setShowManualReview] = useState(false);
-  const awaitingTransfer = order.status === "awaiting_transfer";
+  const awaitingTransfer = isAwaitingTransfer(order.status);
   const canTransfer = checkout && awaitingTransfer;
+  const canCancel = canTransfer && order.status === "awaiting_transfer";
   async function action(kind: "report" | "cancel") {
     if (kind === "cancel" && !window.confirm("Chỉ hủy nếu bạn CHƯA chuyển tiền. Hủy đơn này?")) return;
     setBusy(true); setError("");
@@ -98,18 +103,19 @@ function LearnerOrder({ order, automatic, checkout = false, onChange }: { order:
   }
   return <>
     <TransferDetails order={order} showPaymentInstructions={awaitingTransfer} />
+    <LearnerRefunds order={order} onChange={onChange} />
     {automatic && canTransfer && <div className="payment-report">
       <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Premium sẽ tự mở khi số tiền và mã đơn khớp. Trang này tự cập nhật.</p>
       <div className="payment-actions">
         <Button variant="outline" aria-expanded={showManualReview} onClick={() => setShowManualReview((visible) => !visible)}>Đã chuyển nhưng chưa thấy cập nhật</Button>
-        <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>
+        {canCancel && <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>}
       </div>
     </div>}
     {(order.status === "rejected" || (canTransfer && (!automatic || showManualReview))) && <div className="payment-report">
       <label>Ảnh biên lai (tùy chọn, PNG/JPEG/WebP dưới 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { void receipt(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <label>Thông tin chuyển khoản (tên người chuyển / mã giao dịch, tùy chọn)<textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} disabled={busy} placeholder="Không gửi mật khẩu, OTP hoặc thông tin thẻ." /></label>
       <p className="field-help">Biên lai không thay thế xác nhận từ ngân hàng. Chỉ bấm nút bên dưới sau khi đã chuyển khoản thành công.</p>
-      <div className="payment-actions"><Button disabled={busy} onClick={() => void action("report")}>{busy ? "Đang xử lý…" : order.status === "rejected" ? "Yêu cầu đối soát lại đơn này" : "Tôi đã chuyển khoản · Gửi đối soát"}</Button>{!automatic && canTransfer && <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>}</div>
+      <div className="payment-actions"><Button disabled={busy} onClick={() => void action("report")}>{busy ? "Đang xử lý…" : order.status === "rejected" ? "Yêu cầu đối soát lại đơn này" : "Tôi đã chuyển khoản · Gửi đối soát"}</Button>{!automatic && canCancel && <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>}</div>
     </div>}
     {order.status === "pending_review" && <p className="payment-warning">Yêu cầu đã đến admin. Đang chờ kiểm tra số tiền, nội dung và giao dịch thực nhận. Không chuyển thêm tiền cho đơn này.</p>}
     {order.status === "rejected" && <p className="field-help">Nếu bạn đã chuyển tiền, hãy liên hệ quản trị viên và cung cấp mã đơn này để đối soát lại; không chuyển lại tiền chỉ vì đơn bị từ chối.</p>}
@@ -137,6 +143,10 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
   const historyOrder = account.data?.orders.find((order) => order.id === historyOrderId)
     ?? (linked?.id === historyOrderId ? linked : null);
   const automaticActive = !!active && !!account.data?.automaticOrderIds.includes(active.id);
+  const hasPendingRefund = Boolean(
+    account.data?.orders.some((order) => order.refunds?.some((refund) => refund.status !== "completed")) ||
+    linked?.refunds?.some((refund) => refund.status !== "completed"),
+  );
   const subscriptionSnapshot = account.data ? JSON.stringify(account.data.subscription) : undefined;
   useEffect(() => {
     if (activeId && activeUserId) watchPaymentOrder({ id: activeId, userId: activeUserId });
@@ -146,10 +156,13 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
     return () => window.removeEventListener("focus", account.refresh);
   }, [account.refresh]);
   useEffect(() => {
-    if (account.loading || (!automaticActive && active?.status !== "pending_review")) return;
-    const timer = window.setTimeout(account.refresh, automaticActive ? 5000 : 20000);
+    if (account.loading || (!activeId && !hasPendingRefund)) return;
+    const timer = window.setTimeout(() => {
+      account.refresh();
+      if (linkedOrderId) linkedOrder.refresh();
+    }, automaticActive ? 5000 : 20000);
     return () => window.clearTimeout(timer);
-  }, [account.loading, account.refresh, active?.status, automaticActive]);
+  }, [account.loading, account.refresh, activeId, automaticActive, hasPendingRefund, linkedOrderId, linkedOrder.refresh]);
   useEffect(() => {
     if (subscriptionSnapshot === undefined) return;
     if (previousSubscription.current !== undefined && previousSubscription.current !== subscriptionSnapshot) {
@@ -183,9 +196,14 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
     { period: "monthly", label: "Premium 1 tháng", amount: config.data.monthlyAmount },
     { period: "yearly", label: "Premium 12 tháng", amount: config.data.yearlyAmount },
   ] as const;
+  function refreshOrders() {
+    account.refresh();
+    if (linkedOrderId) linkedOrder.refresh();
+  }
   return <>
-    <PageHeading title="Gói học & thanh toán" description={config.data.automaticReconciliation ? "Chuyển khoản VietQR, xác nhận tự động qua SePay." : "Chuyển khoản ngân hàng, đối soát bởi quản trị viên."}><Button variant="outline" onClick={() => { account.refresh(); linkedOrder.refresh(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
+    <PageHeading title="Gói học & thanh toán" description={config.data.automaticReconciliation ? "Chuyển khoản VietQR, xác nhận tự động qua SePay." : "Chuyển khoản ngân hàng, đối soát bởi quản trị viên."}><Button variant="outline" onClick={() => { refreshOrders(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
     <Card className="section-card payment-summary"><ShieldCheck /><div><h2>{premium ? "Premium đang hoạt động" : "Bạn đang dùng gói Free"}</h2><p>{premium ? sub.currentPeriodEnd ? `Có hiệu lực đến ${billingDate(sub.currentPeriodEnd)}.` : "Premium không giới hạn thời hạn." : config.data.enabled ? "Gói Premium mở sau khi giao dịch được xác nhận." : "Đăng ký Premium hiện tạm dừng."}</p></div></Card>
+    <PaymentPolicy />
     <Tabs.Root value={tab} onValueChange={setTab}>
       <Tabs.List className="billing-tabs" aria-label="Gói học và thanh toán">
         <Tabs.Trigger className="btn btn-outline" value="checkout"><CreditCard size={16} aria-hidden="true" /> Đăng ký / gia hạn</Tabs.Trigger>
@@ -231,7 +249,7 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
       <Tabs.Content value="history">
         <Card className="section-card">
           <h2>Lịch sử giao dịch đăng ký</h2>
-          <p className="field-help">Chọn một đơn để xem chi tiết. Đơn chờ chuyển khoản có mã QR và nội dung chuyển khoản riêng.</p>
+          <p className="field-help">Chọn một đơn để xem chi tiết. Đơn còn chờ thanh toán có mã QR cho số tiền cần chuyển.</p>
           {linkedOrderId && !historyOrder && (linkedOrder.error || linkedOrder.data?.order === null) && (
             <p className="payment-warning" role="status">
               {linkedOrder.error
@@ -247,9 +265,13 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
             }}>
               <span><strong>{order.providerId}</strong><small>{billingDate(order.createdAt)}</small></span>
               <span>
-                {formatNumber(order.receivedAmount == null ? order.amount : Number(order.receivedAmount))}₫
+                {formatNumber(order.status === "paid" && order.receivedAmount != null ? Number(order.receivedAmount) : order.amount)}₫
                 <small>{paymentStatusLabels[order.status] || order.status}</small>
-                {order.status === "awaiting_transfer" && <small className="billing-history-qr">Xem mã QR và nội dung chuyển khoản</small>}
+                {order.refunds?.some((refund) => refund.status === "awaiting_details")
+                  ? <small className="billing-history-qr">Nhập tài khoản nhận hoàn</small>
+                  : order.refunds?.some((refund) => refund.status !== "completed") && <small>Chờ hoàn khoản chuyển thừa</small>}
+                {order.status === "partially_paid" && <small>Còn thiếu {formatNumber(remainingTransferAmount(order))}₫</small>}
+                {isAwaitingTransfer(order.status) && <small className="billing-history-qr">Xem mã QR và nội dung chuyển khoản</small>}
               </span>
             </button>
           ))}</div>
@@ -257,13 +279,13 @@ export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
       </Tabs.Content>
     </Tabs.Root>
     <Dialog open={Boolean(historyOrder)} onOpenChange={(open) => { if (!open) setHistoryOrderId(null); }}>
-      {historyOrder && <DialogContent className={historyOrder.status === "awaiting_transfer" ? "payment-dialog" : undefined} onCloseAutoFocus={(event) => {
+      {historyOrder && <DialogContent className={isAwaitingTransfer(historyOrder.status) ? "payment-dialog" : undefined} onCloseAutoFocus={(event) => {
         event.preventDefault();
         (historyButton.current ?? historyTab.current)?.focus();
       }}>
         <DialogTitle>Chi tiết giao dịch</DialogTitle>
         <DialogDescription>Tạo lúc {billingDate(historyOrder.createdAt)}</DialogDescription>
-        <LearnerOrder key={historyOrder.id} order={historyOrder} automatic={false} onChange={account.refresh} />
+        <LearnerOrder key={historyOrder.id} order={historyOrder} automatic={false} onChange={refreshOrders} />
       </DialogContent>}
     </Dialog>
   </>;

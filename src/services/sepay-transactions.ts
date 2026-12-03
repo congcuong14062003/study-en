@@ -21,13 +21,14 @@ export async function recordSepayTransaction(transaction: SepayTransaction, resu
     }
   }
 
-  // Keep one row per SePay transaction. Concurrent retries must never replace a successful outcome.
+  // Keep one row per SePay transaction without overwriting credits confirmed by the app or an admin.
   await db.$executeRaw`
     INSERT INTO "SepayTransactionLog" ("id", "gateway", "accountLast4", "amount", "bankReference", "orderCode", "status")
     VALUES (${id}, ${transaction.gateway}, ${transaction.accountNumber.slice(-4)}, ${new Prisma.Decimal(transaction.transferAmount)},
             ${transaction.referenceCode || null}, ${orderCode}, ${status})
     ON CONFLICT ("id") DO UPDATE SET "status" = EXCLUDED."status", "orderCode" = EXCLUDED."orderCode"
-    WHERE "SepayTransactionLog"."status" <> 'paid' AND EXCLUDED."status" <> 'processing_error'
+    WHERE "SepayTransactionLog"."status" NOT IN ('paid', 'credited_partial', 'refund_pending', 'refunded')
+      AND EXCLUDED."status" <> 'processing_error'
   `;
 }
 
@@ -35,7 +36,8 @@ export async function adminSepayTransactions(search: URLSearchParams) {
   const filter = search.get("status");
   const q = (search.get("q") || "").trim().slice(0, 120);
   const where: Prisma.SepayTransactionLogWhereInput = {
-    ...(filter === "paid" ? { status: "paid" } : filter === "failed" ? { status: { not: "paid" } } : {}),
+    ...(filter === "paid" || filter === "credited_partial" || filter === "refund_pending" || filter === "refunded" ? { status: filter }
+      : filter === "failed" ? { status: { notIn: ["paid", "credited_partial", "refund_pending", "refunded"] } } : {}),
     ...(q ? { OR: [
       { id: { equals: q } },
       { orderCode: { contains: q, mode: "insensitive" } },

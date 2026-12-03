@@ -25,24 +25,79 @@ export const billingSettingsSchema = z.object({
 });
 export const billingPeriodSchema = z.enum(["monthly", "yearly"]);
 export const transferReportSchema = z.object({ transferNote: z.string().trim().max(1000).default("") });
+const bankTransactionReference = z.string().trim().min(3).max(120).transform((v) => v.toUpperCase());
+const confirmedTransferSchema = z.object({
+  decision: z.enum(["approve", "partial", "overpaid"]),
+  bankTransactionId: bankTransactionReference,
+  confirmedReceived: z.literal(true),
+  receivedAmount: z.number().int().positive().max(2147483647),
+  reviewNote: z.string().trim().max(1000).default(""),
+});
 export const paymentReviewSchema = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("approve"), bankTransactionId: z.string().trim().min(3).max(120).transform((v) => v.toUpperCase()), confirmedReceived: z.literal(true), receivedAmount: z.number().int().positive(), reviewNote: z.string().trim().max(1000).default("") }),
+  confirmedTransferSchema,
   z.object({ decision: z.literal("reject"), reviewNote: z.string().trim().min(5, "Hãy ghi rõ lý do từ chối.").max(1000) }),
 ]);
+export const refundRecipientSchema = z.object({
+  bankName: z.string().trim().min(2).max(120),
+  accountName: z.string().trim().min(2).max(150),
+  accountNumber: z.string().trim().max(40).transform((value) => value.replace(/\s/g, ""))
+    .pipe(z.string().regex(/^[A-Za-z0-9]{4,32}$/, "Số tài khoản phải gồm 4–32 chữ số hoặc chữ cái.")),
+  confirmedOwner: z.literal(true),
+});
+export const refundReviewSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("start"), confirmedRecipient: z.literal(true) }),
+  z.object({ action: z.literal("request_details"), note: z.string().trim().min(5).max(1000), confirmedNotSent: z.literal(true) }),
+  z.object({ action: z.literal("complete"), refundReference: bankTransactionReference,
+    amount: z.number().int().positive().max(2147483647), confirmedSent: z.literal(true) }),
+]);
+export const refundStatusLabels = {
+  awaiting_details: "Chờ thông tin nhận hoàn",
+  ready: "Chờ admin chuyển hoàn",
+  processing: "Đang xử lý hoàn",
+  completed: "Đã hoàn tiền",
+} as const;
+export type TransferRefund = {
+  id: string;
+  amount: number;
+  status: keyof typeof refundStatusLabels;
+  bankName: string | null;
+  accountLast4: string | null;
+  reviewNote: string | null;
+  refundedAt: string | null;
+  createdAt: string;
+};
+export type AdminTransferRefund = TransferRefund & {
+  accountName: string | null;
+  accountNumber: string | null;
+  processingBy: string | null;
+  processingAt: string | null;
+  refundReference: string | null;
+};
 export const paymentStatusLabels: Record<string, string> = {
-  awaiting_transfer: "Chờ chuyển khoản", pending_review: "Chờ admin đối soát",
+  awaiting_transfer: "Chờ chuyển khoản", partially_paid: "Đã nhận một phần", pending_review: "Chờ admin đối soát",
   paid: "Đã xác nhận · Premium đã mở", rejected: "Chưa được xác nhận", cancelled: "Đã hủy",
 };
 export function billingOrderPath(orderId: string) {
   return `/billing?order=${encodeURIComponent(orderId)}`;
 }
+export const openTransferStatuses: string[] = ["awaiting_transfer", "partially_paid", "pending_review"];
 export function isOpenTransferOrder(status: string) {
-  return status === "awaiting_transfer" || status === "pending_review";
+  return openTransferStatuses.includes(status);
+}
+export function isAwaitingTransfer(status: string) {
+  return status === "awaiting_transfer" || status === "partially_paid";
+}
+export function remainingTransferAmount(order: { amount: number; receivedAmount: string | number | { toString(): string } | null }) {
+  return Math.max(0, order.amount - Number(order.receivedAmount ?? 0));
 }
 export const sepayStatusLabels = {
   paid: "Đã mở hoặc gia hạn Premium",
+  credited_partial: "Admin đã xác nhận khoản nhận một phần",
+  refund_pending: "Đã đối soát tiền thừa, đang chờ hoàn",
+  refunded: "Đã hoàn phần chuyển thừa",
   receiver_mismatch: "Ngân hàng hoặc tài khoản nhận không khớp",
-  amount_mismatch: "Số tiền thực nhận không khớp với giá của đơn",
+  amount_mismatch: "Số tiền thực nhận không khớp với số tiền cần thanh toán",
+  missing_bank_reference: "Thiếu mã giao dịch ngân hàng để đối soát khoản chuyển bổ sung",
   missing_or_ambiguous_order_code: "Thiếu mã đơn hoặc có nhiều mã đơn",
   order_not_found: "Không tìm thấy mã đơn",
   order_not_open: "Đơn đã xử lý hoặc không còn mở",
@@ -76,6 +131,8 @@ export type TransferOrder = {
   receiptId: string | null; transferNote: string | null; reportedAt: string | null;
   reviewedAt: string | null; reviewNote: string | null; createdAt: string; premiumUntil: string | null;
   bankTransactionId?: string | null; sepayTransactionId?: string | null; reviewedBy?: string | null;
+  transfers?: { id: string; amount: number; bankTransactionId: string | null; sepayTransactionId: string | null; createdAt: string }[];
+  refunds?: TransferRefund[];
   user?: { name: string | null; email: string };
 };
 export type BillingAccount = {

@@ -4,6 +4,7 @@ import { ApiError, checkOrigin, errorResponse, rateLimit, readJson } from "@/lib
 import { paymentImageType } from "@/lib/billing";
 import { adminBilling, attachTransferReceipt, billingAccount, billingOrder, changeTransferOrder, createTransferOrder, readBillingSettings, reviewTransferOrder, saveBillingSettings } from "@/services/billing";
 import { adminSepayTransactions } from "@/services/sepay-transactions";
+import { reviewPaymentRefund, saveRefundRecipient } from "@/services/billing-refunds";
 
 type Context = { params: Promise<{ path: string[] }> };
 export const runtime = "nodejs";
@@ -47,7 +48,7 @@ export async function GET(request: Request, { params }: Context) {
     }
     if (path.length === 1 && path[0] === "admin") {
       await requireAdmin();
-      return Response.json(await adminBilling(new URL(request.url).searchParams));
+      return Response.json(await adminBilling(new URL(request.url).searchParams), { headers: { "Cache-Control": "private, no-store" } });
     }
     if (path.join("/") === "admin/sepay-transactions") {
       await requireAdmin();
@@ -93,6 +94,10 @@ async function mutate(request: Request, { params }: Context) {
       return Response.json(await changeTransferOrder(user.id, path[1], path[2] as "report" | "cancel", raw));
     if (path.length === 3 && path[0] === "admin" && path[1] === "review" && request.method === "POST")
       return Response.json(await reviewTransferOrder(user.id, path[2], raw));
+    if (path.length === 4 && path[0] === "orders" && path[2] === "refunds" && request.method === "POST")
+      return Response.json(await saveRefundRecipient(user.id, path[1], path[3], raw));
+    if (path.length === 3 && path[0] === "admin" && path[1] === "refunds" && request.method === "POST")
+      return Response.json(await reviewPaymentRefund(user.id, path[2], raw));
     throw new ApiError("Hành động không hợp lệ.", 405);
   } catch (error) { return errorResponse(error); }
 }

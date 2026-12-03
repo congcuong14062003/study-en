@@ -228,7 +228,9 @@ export default async function Page({ params, searchParams }: Props) {
       content = <ProfileSettings settings={section === "settings"} />;
       break;
     case "admin":
-      content = id === "subscriptions" ? <AdminBilling /> : <AdminDashboard section={id} />;
+      content = id === "subscriptions"
+        ? <AdminBilling key={query.refunds === "1" ? "refunds" : "orders"} adminId={user!.id} showRefunds={query.refunds === "1"} />
+        : <AdminDashboard section={id} />;
       break;
     default:
       notFound();
