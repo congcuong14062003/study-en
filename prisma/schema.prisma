@@ -484,6 +484,19 @@ model Payment {
   @@index([method,status,createdAt])
   @@index([userId,createdAt])
 }
+model SepayTransactionLog {
+  id String @id
+  gateway String
+  accountLast4 String?
+  amount Decimal @db.Decimal(16, 0)
+  bankReference String?
+  orderCode String?
+  status String
+  receivedAt DateTime @default(now())
+
+  @@index([receivedAt, id])
+  @@index([status, receivedAt, id])
+}
 model BankTransferSettings {
   id String @id @default("bank-transfer")
   enabled Boolean @default(false)

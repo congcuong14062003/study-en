@@ -33,6 +33,27 @@ export const paymentStatusLabels: Record<string, string> = {
   awaiting_transfer: "Chờ chuyển khoản", pending_review: "Chờ admin đối soát",
   paid: "Đã xác nhận · Premium đã mở", rejected: "Chưa được xác nhận", cancelled: "Đã hủy",
 };
+export const sepayStatusLabels = {
+  paid: "Đã mở hoặc gia hạn Premium",
+  receiver_mismatch: "Ngân hàng hoặc tài khoản nhận không khớp",
+  missing_or_ambiguous_order_code: "Thiếu mã đơn hoặc có nhiều mã đơn",
+  order_not_found: "Không tìm thấy mã đơn",
+  order_not_open: "Đơn đã xử lý hoặc không còn mở",
+  duplicate: "Giao dịch đã được dùng để đối soát",
+  account_locked: "Tài khoản học viên đang bị khóa",
+  processing_error: "Hệ thống gặp lỗi khi xử lý",
+} as const;
+export type SepayLogStatus = keyof typeof sepayStatusLabels;
+export type SepayLogEntry = {
+  id: string;
+  gateway: string;
+  accountLast4: string | null;
+  amount: string;
+  bankReference: string | null;
+  orderCode: string | null;
+  status: SepayLogStatus;
+  receivedAt: string;
+};
 export type BillingSettings = z.infer<typeof billingSettingsSchema>;
 export type BillingConfig = BillingSettings & { automaticReconciliation: boolean };
 export const defaultBillingSettings: BillingSettings = {

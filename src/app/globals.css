@@ -7946,6 +7946,10 @@ tbody > tr:hover {
 .payment-summary { display: flex; align-items: center; gap: 18px; }
 .payment-summary > svg { color: var(--primary); flex-shrink: 0; }
 .payment-summary h2, .payment-settings h2 { font-size: 19px; }
+.billing-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px; }
+.billing-tabs > button { flex: 0 1 auto; min-height: 44px; white-space: normal; }
+.billing-tabs > button[data-state="active"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.transfer-details-only { margin-block: 16px; }
 .payment-actions, .transfer-heading { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-block: 18px; }
 .transfer-heading { justify-content: space-between; }
 .transfer-heading > strong { letter-spacing: .06em; font-size: 17px; overflow-wrap: anywhere; }

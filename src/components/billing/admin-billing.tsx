@@ -14,6 +14,7 @@ import { Pagination } from "@/components/ui/pagination";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { PageHeading } from "@/components/dashboard/dashboard";
 import { BankQr, billingDate, TransferDetails } from "./billing";
+import { AdminSepayTransactions } from "./admin-sepay-transactions";
 
 function SettingsForm({ initial, onSave }: { initial: BillingSettings; onSave: () => void }) {
   const [form, setForm] = useState(initial);
@@ -104,7 +105,10 @@ export function AdminBilling() {
   const { data, error, refresh } = useData<AdminBillingData>(`/billing/admin?status=${status}&q=${encodeURIComponent(query)}&page=${page}&pageSize=${pageSize}`);
   if (!data) return error ? <ErrorState message={error} retry={refresh} /> : <LoadingSkeleton />;
   return <>
-    <PageHeading title="Premium & đối soát chuyển khoản" description="Đơn hàng, tài khoản nhận tiền và lịch sử xác nhận."><Button variant="outline" onClick={refresh}><RefreshCw size={16} /> Làm mới · {data.pendingCount} chờ duyệt</Button></PageHeading>
+    <PageHeading title="Premium & đối soát chuyển khoản" description="Đơn hàng, tài khoản nhận tiền và lịch sử xác nhận.">
+      <Button asChild variant="outline"><a href="#giao-dich-sepay">Giao dịch SePay</a></Button>
+      <Button variant="outline" onClick={refresh}><RefreshCw size={16} /> Làm mới · {data.pendingCount} chờ duyệt</Button>
+    </PageHeading>
     <SettingsForm initial={data.settings} onSave={refresh} />
     <Card className="section-card">
       <h2>Đơn đăng ký Premium</h2>
@@ -115,6 +119,7 @@ export function AdminBilling() {
       <div className="payment-history">{data.orders.map((order) => <button key={order.id} onClick={() => setSelected(order)}><span><strong>{order.providerId}</strong><small>{order.user?.name} · {order.user?.email}</small><small>{billingDate(order.createdAt)}</small></span><span><strong>{formatNumber(order.amount)}₫</strong><small>{order.period === "yearly" ? "12 tháng" : "1 tháng"}</small><Badge>{paymentStatusLabels[order.status] || order.status}</Badge></span><span>{order.status === "pending_review" ? "Đối soát →" : "Xem chi tiết →"}</span></button>)}</div>
       <Pagination meta={data.pagination} onPageChange={setPage} pageSizes={[20, 50]} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
     </Card>
+    <AdminSepayTransactions />
     {selected && <ReviewDialog key={selected.id} order={selected} close={() => setSelected(null)} done={() => { setSelected(null); refresh(); }} />}
   </>;
 }

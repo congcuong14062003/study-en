@@ -3,6 +3,7 @@ import { currentUser, requireAdmin, requireUser } from "@/lib/auth";
 import { ApiError, checkOrigin, errorResponse, rateLimit, readJson } from "@/lib/security";
 import { paymentImageType } from "@/lib/billing";
 import { adminBilling, attachTransferReceipt, billingAccount, changeTransferOrder, createTransferOrder, readBillingSettings, reviewTransferOrder, saveBillingSettings } from "@/services/billing";
+import { adminSepayTransactions } from "@/services/sepay-transactions";
 
 type Context = { params: Promise<{ path: string[] }> };
 export const runtime = "nodejs";
@@ -42,6 +43,10 @@ export async function GET(request: Request, { params }: Context) {
     if (path.length === 1 && path[0] === "admin") {
       await requireAdmin();
       return Response.json(await adminBilling(new URL(request.url).searchParams));
+    }
+    if (path.join("/") === "admin/sepay-transactions") {
+      await requireAdmin();
+      return Response.json(await adminSepayTransactions(new URL(request.url).searchParams));
     }
     if (path.length === 2 && path[0] === "images") {
       const metadata = await db.paymentImage.findUnique({ where: { id: path[1] }, select: { kind: true } });

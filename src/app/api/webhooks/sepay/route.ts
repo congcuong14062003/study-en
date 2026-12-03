@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { ApiError, errorResponse, readJson } from "@/lib/security";
 import { hasSepayAuthorization, sepayConfig, sepayTransactionSchema } from "@/lib/sepay";
 import { reconcileSepayTransfer, notifyPremiumActivated } from "@/services/billing";
+import { recordSepayTransaction } from "@/services/sepay-transactions";
 
 export const runtime = "nodejs";
 
@@ -14,8 +15,18 @@ export async function POST(request: Request) {
     }
 
     const transaction = sepayTransactionSchema.parse(await readJson(request));
-    const outcome = await reconcileSepayTransfer(transaction, config);
+    const outcome = await reconcileSepayTransfer(transaction, config).catch(async (error: unknown) => {
+      if (transaction.transferType === "in") {
+        try {
+          await recordSepayTransaction(transaction, "processing_error");
+        } catch {
+          console.error("Không lưu được trạng thái lỗi của giao dịch SePay", transaction.id);
+        }
+      }
+      throw error;
+    });
     if (outcome.status === "paid") after(() => notifyPremiumActivated(outcome.email));
+    if (outcome.status !== "outgoing") await recordSepayTransaction(transaction, outcome.status);
 
     return Response.json({ success: true, status: outcome.status });
   } catch (error) {
