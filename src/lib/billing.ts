@@ -33,6 +33,12 @@ export const paymentStatusLabels: Record<string, string> = {
   awaiting_transfer: "Chờ chuyển khoản", pending_review: "Chờ admin đối soát",
   paid: "Đã xác nhận · Premium đã mở", rejected: "Chưa được xác nhận", cancelled: "Đã hủy",
 };
+export function billingOrderPath(orderId: string) {
+  return `/billing?order=${encodeURIComponent(orderId)}`;
+}
+export function isOpenTransferOrder(status: string) {
+  return status === "awaiting_transfer" || status === "pending_review";
+}
 export const sepayStatusLabels = {
   paid: "Đã mở hoặc gia hạn Premium",
   receiver_mismatch: "Ngân hàng hoặc tài khoản nhận không khớp",

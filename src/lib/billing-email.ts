@@ -1,6 +1,9 @@
 import nodemailer from "nodemailer";
+import { billingOrderPath } from "@/lib/billing";
 
-const defaultBillingAdminEmail = "cuongkoi1406@gmail.com";
+function billingAdminEmail() {
+  return process.env.BILLING_ADMIN_EMAIL?.trim() || "studytomaster.site@gmail.com";
+}
 
 function createBillingTransport() {
   const { SMTP_HOST, SMTP_FROM } = process.env;
@@ -26,8 +29,8 @@ function createBillingTransport() {
 function appUrl(path: string) {
   const baseUrl =
     process.env.NEXTAUTH_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
-  return baseUrl ? `${baseUrl.replace(/\/$/, "")}${path}` : path;
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  return new URL(path, baseUrl).href;
 }
 
 export async function sendBillingReviewEmail(input: {
@@ -39,12 +42,9 @@ export async function sendBillingReviewEmail(input: {
   reportedAt: Date;
 }) {
   const { transport, from } = createBillingTransport();
-  const adminEmail =
-    process.env.BILLING_ADMIN_EMAIL?.trim() || defaultBillingAdminEmail;
-
   await transport.sendMail({
     from,
-    to: adminEmail,
+    to: billingAdminEmail(),
     subject: `EnglishMaster: đơn Premium chờ duyệt ${input.providerId}`,
     text: [
       "Có học viên báo đã chuyển khoản cho đơn Premium.",
@@ -59,30 +59,55 @@ export async function sendBillingReviewEmail(input: {
   });
 }
 
-export async function sendPremiumActivatedEmail(input: {
+type PremiumPaymentEmail = {
+  orderId: string;
   providerId: string;
+  period: "monthly" | "yearly";
+  renewed: boolean;
   amount: number;
   learnerName: string | null;
   learnerEmail: string;
   premiumUntil: Date | null;
-}) {
-  const { transport, from } = createBillingTransport();
-  const validity = input.premiumUntil
-    ? `Gói có hiệu lực đến ${input.premiumUntil.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.`
-    : "Gói Premium không giới hạn thời hạn.";
+};
 
+function premiumPaymentDetails(input: PremiumPaymentEmail) {
+  return [
+    `Mã đơn: ${input.providerId}`,
+    `Gói: Premium ${input.period === "yearly" ? "12 tháng" : "1 tháng"}`,
+    `Số tiền thực nhận: ${input.amount.toLocaleString("vi-VN")} VND`,
+    input.premiumUntil
+      ? `Gói có hiệu lực đến ${input.premiumUntil.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}.`
+      : "Gói Premium không giới hạn thời hạn.",
+  ];
+}
+
+export async function sendPremiumActivatedEmail(input: PremiumPaymentEmail) {
+  const { transport, from } = createBillingTransport();
   await transport.sendMail({
     from,
     to: input.learnerEmail,
-    subject: `EnglishMaster: Premium đã được kích hoạt · ${input.providerId}`,
+    subject: `StudyToMaster: ${input.renewed ? "Gia hạn" : "Đăng ký"} Premium thành công · ${input.providerId}`,
     text: [
       `Xin chào ${input.learnerName || "bạn"},`,
       "Khoản thanh toán Premium của bạn đã được xác nhận.",
-      `Mã đơn: ${input.providerId}`,
-      `Số tiền thực nhận: ${input.amount.toLocaleString("vi-VN")} VND`,
-      validity,
-      `Vào trang gói học: ${appUrl("/billing")}`,
-      "Cảm ơn bạn đã đồng hành cùng EnglishMaster.",
+      ...premiumPaymentDetails(input),
+      `Xem chi tiết giao dịch: ${appUrl(billingOrderPath(input.orderId))}`,
+      "Cảm ơn bạn đã đồng hành cùng StudyToMaster.",
     ].join("\n\n"),
+  });
+}
+
+export async function sendPremiumPaymentAdminEmail(input: PremiumPaymentEmail) {
+  const { transport, from } = createBillingTransport();
+  await transport.sendMail({
+    from,
+    to: billingAdminEmail(),
+    subject: `StudyToMaster: Đã nhận thanh toán Premium · ${input.providerId}`,
+    text: [
+      `Đã xác nhận giao dịch ${input.renewed ? "gia hạn" : "đăng ký"} Premium.`,
+      `Học viên: ${input.learnerName || "Chưa có tên"} (${input.learnerEmail})`,
+      ...premiumPaymentDetails(input),
+      `Mở trang đối soát: ${appUrl("/admin/subscriptions")}`,
+    ].join("\n"),
   });
 }

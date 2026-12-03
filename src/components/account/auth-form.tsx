@@ -46,6 +46,20 @@ export function AuthForm({
       : mode === "forgot-password"
         ? "Lấy lại quyền truy cập."
         : "Tạo mật khẩu mới.";
+  function loginDestination() {
+    const target = params.get("callbackUrl");
+    if (target) {
+      try {
+        const url = new URL(target, window.location.origin);
+        if (url.origin === window.location.origin && !url.pathname.startsWith("//")) {
+          return `${url.pathname}${url.search}`;
+        }
+      } catch {
+        // An invalid callback falls back to the dashboard.
+      }
+    }
+    return "/dashboard";
+  }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
@@ -94,17 +108,7 @@ export function AuthForm({
             "Email hoặc mật khẩu không đúng, hoặc bạn đã thử quá nhiều lần.",
           );
         }
-        const target = params.get("callbackUrl");
-        const safeTarget = target
-          ? new URL(target, window.location.origin)
-          : null;
-        router.push(
-          register
-            ? "/onboarding"
-            : safeTarget && safeTarget.origin === window.location.origin
-              ? `${safeTarget.pathname}${safeTarget.search}`
-              : "/dashboard",
-        );
+        router.push(loginDestination());
         router.refresh();
       } else if (mode === "forgot-password") {
         const result = await api<{
@@ -209,7 +213,7 @@ export function AuthForm({
                   <Button
                     variant="outline"
                     onClick={() =>
-                      signIn("google", { callbackUrl: "/dashboard" })
+                      signIn("google", { callbackUrl: loginDestination() })
                     }
                   >
                     Tiếp tục với Google

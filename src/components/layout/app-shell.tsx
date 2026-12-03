@@ -25,6 +25,7 @@ import {
 import { SearchModal } from "./search-modal";
 import { initials } from "@/lib/utils";
 import { PageMotion } from "@/components/ui/motion";
+import { PaymentWatcher } from "@/components/billing/payment-watcher";
 import {
   LearningLanguageProvider,
   LanguageSwitcher,
@@ -128,6 +129,7 @@ export function AppShell({
     : "Bắt đầu hành trình của bạn";
   return (
     <LearningLanguageProvider value={language}>
+      {user && <PaymentWatcher userId={user.id} />}
       <aside className="sidebar">
         <Brand />
         <div className="sidebar-scroll">

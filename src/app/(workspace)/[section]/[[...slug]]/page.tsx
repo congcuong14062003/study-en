@@ -23,6 +23,7 @@ import { ProfileSettings } from "@/components/account/profile-settings";
 import { LoadingSkeleton } from "@/components/ui/states";
 import { learningLanguage } from "@/lib/languages";
 import { premiumSalesOpen } from "@/lib/premium-sales";
+import { billingOrderPath } from "@/lib/billing";
 const ExamHub = nextDynamic(
   () => import("@/components/exams/exam-hub").then((m) => m.ExamHub),
   { loading: () => <LoadingSkeleton /> },
@@ -102,6 +103,9 @@ export async function generateMetadata({ params }: Props) {
 export default async function Page({ params, searchParams }: Props) {
   const { section, slug } = await params;
   const query = await searchParams;
+  const linkedOrderId = section === "billing" && typeof query.order === "string" && /^[a-zA-Z0-9_-]{1,80}$/.test(query.order)
+    ? query.order
+    : undefined;
   const id = slug?.[0];
   if (!(section in routeTitles) || (slug && slug.length > 1)) notFound();
   if (
@@ -138,10 +142,10 @@ export default async function Page({ params, searchParams }: Props) {
   const user = await currentUser();
   if (section === "exams" && learningLanguage(user?.profile?.targetLanguage) === "zh")
     redirect("/courses");
-  if (!user && section !== "courses")
-    redirect(
-      `/login?callbackUrl=${encodeURIComponent(`/${section}${id ? `/${id}` : ""}`)}`,
-    );
+  if (!user && section !== "courses") {
+    const callbackUrl = linkedOrderId ? billingOrderPath(linkedOrderId) : `/${section}${id ? `/${id}` : ""}`;
+    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+  }
   if (user && section === "dashboard" && learningLanguage(user.profile?.targetLanguage) === "en" && !user.profile?.onboardingComplete)
     redirect("/onboarding");
   if (user && section === "dashboard" && learningLanguage(user.profile?.targetLanguage) === "en" && !user.profile?.placementComplete)
@@ -181,7 +185,7 @@ export default async function Page({ params, searchParams }: Props) {
       content = <ExamHub attemptId={id} key={id || "catalog"} />;
       break;
     case "billing":
-      content = <BillingPage />;
+      content = <BillingPage key={linkedOrderId ?? "billing"} linkedOrderId={linkedOrderId} />;
       break;
     case "placement-test":
       content = <QuizPage quizId="placement" />;

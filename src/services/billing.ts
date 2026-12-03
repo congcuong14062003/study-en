@@ -3,9 +3,9 @@ import { premiumSalesOpen } from "@/lib/premium-sales";
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/security";
 import { lockUser } from "./learning";
-import { billingPeriodSchema, billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, premiumExtension, transferReportSchema, vietQrUrl } from "@/lib/billing";
+import { billingOrderPath, billingPeriodSchema, billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, premiumExtension, transferReportSchema, vietQrUrl } from "@/lib/billing";
 import { paginationMeta, readPagination } from "@/lib/pagination";
-import { sendBillingReviewEmail, sendPremiumActivatedEmail } from "@/lib/billing-email";
+import { sendBillingReviewEmail, sendPremiumActivatedEmail, sendPremiumPaymentAdminEmail } from "@/lib/billing-email";
 import { sepayConfig, sepayOrderReference, type SepayTransaction } from "@/lib/sepay";
 import { Prisma, type Payment } from "@prisma/client";
 
@@ -51,6 +51,9 @@ export async function billingAccount(userId: string) {
   const sepay = sepayConfig();
   const automaticOrderIds = orders.filter((order) => isSepayReceiver(order, sepay)).map((order) => order.id);
   return { orders, subscription, automaticOrderIds };
+}
+export function billingOrder(userId: string, id: string) {
+  return db.payment.findFirst({ where: { id, userId, method }, select: orderSelect });
 }
 export async function createTransferOrder(userId: string, raw: unknown) {
   if (!premiumSalesOpen()) throw new ApiError("Đăng ký Premium đang tạm dừng.", 409);
@@ -171,6 +174,7 @@ async function activatePremium(
 ) {
   const period = billingPeriodSchema.parse(order.period);
   const end = premiumExtension(user.subscription, period, now);
+  const renewed = user.subscription?.plan === "PREMIUM";
   const payment = await tx.payment.update({ where: { id: order.id }, data: {
     ...reconciliation, receivedAmount, status: "paid", reviewedAt: now, premiumUntil: end,
   }, select: orderSelect });
@@ -179,12 +183,15 @@ async function activatePremium(
     update: { plan: "PREMIUM", status: "active", currentPeriodEnd: end },
   });
   if (user.role !== "ADMIN") await tx.user.update({ where: { id: order.userId }, data: { role: "PREMIUM" } });
-  await tx.notification.create({ data: { userId: order.userId, type: "payment", title: "Premium đã được kích hoạt!",
-    body: `Đã xác nhận thanh toán ${order.providerId}. ${end ? `Gói có hiệu lực đến ${end.toLocaleDateString("vi-VN")}.` : "Gói không giới hạn thời hạn."}`, href: "/billing" } });
+  await tx.notification.create({ data: { userId: order.userId, type: "payment", title: renewed ? "Premium đã được gia hạn!" : "Premium đã được kích hoạt!",
+    body: `Đã xác nhận thanh toán ${order.providerId}. ${end ? `Gói có hiệu lực đến ${end.toLocaleDateString("vi-VN")}.` : "Gói không giới hạn thời hạn."}`, href: billingOrderPath(order.id) } });
   return {
     payment,
     email: {
+      orderId: order.id,
       providerId: order.providerId,
+      period,
+      renewed,
       amount: receivedAmount,
       learnerName: user.name,
       learnerEmail: user.email,
@@ -194,13 +201,14 @@ async function activatePremium(
 }
 
 export async function notifyPremiumActivated(email: Parameters<typeof sendPremiumActivatedEmail>[0]) {
-  try {
-    await sendPremiumActivatedEmail(email);
-  } catch (error) {
-    console.error(
-      "Không gửi được email xác nhận Premium cho học viên:",
-      error instanceof Error ? error.message : "Unknown error",
-    );
+  const [learner, admin] = await Promise.allSettled([
+    sendPremiumActivatedEmail(email),
+    sendPremiumPaymentAdminEmail(email),
+  ]);
+  for (const [recipient, result] of [["học viên", learner], ["admin", admin]] as const) {
+    if (result.status === "rejected") {
+      console.error(`Không gửi được email xác nhận Premium cho ${recipient}:`, result.reason instanceof Error ? result.reason.message : "Unknown error");
+    }
   }
 }
 

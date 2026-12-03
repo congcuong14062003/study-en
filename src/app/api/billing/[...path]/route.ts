@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { currentUser, requireAdmin, requireUser } from "@/lib/auth";
 import { ApiError, checkOrigin, errorResponse, rateLimit, readJson } from "@/lib/security";
 import { paymentImageType } from "@/lib/billing";
-import { adminBilling, attachTransferReceipt, billingAccount, changeTransferOrder, createTransferOrder, readBillingSettings, reviewTransferOrder, saveBillingSettings } from "@/services/billing";
+import { adminBilling, attachTransferReceipt, billingAccount, billingOrder, changeTransferOrder, createTransferOrder, readBillingSettings, reviewTransferOrder, saveBillingSettings } from "@/services/billing";
 import { adminSepayTransactions } from "@/services/sepay-transactions";
 
 type Context = { params: Promise<{ path: string[] }> };
@@ -40,6 +40,11 @@ export async function GET(request: Request, { params }: Context) {
     const path = (await params).path;
     if (path.length === 1 && path[0] === "config") return Response.json(await readBillingSettings());
     if (path.length === 1 && path[0] === "orders") return Response.json(await billingAccount((await requireUser()).id));
+    if (path.length === 2 && path[0] === "orders") {
+      const { id } = await requireUser();
+      const order = await billingOrder(id, path[1]);
+      return Response.json({ order }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (path.length === 1 && path[0] === "admin") {
       await requireAdmin();
       return Response.json(await adminBilling(new URL(request.url).searchParams));

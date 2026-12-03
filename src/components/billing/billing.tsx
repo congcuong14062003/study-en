@@ -6,12 +6,13 @@ import { Copy, CreditCard, History, RefreshCw, ShieldCheck } from "lucide-react"
 import { toast } from "sonner";
 import { useData } from "@/hooks/use-data";
 import { api, formatNumber } from "@/lib/utils";
-import { paymentStatusLabels, type BillingAccount, type BillingConfig, type TransferOrder } from "@/lib/billing";
+import { isOpenTransferOrder, paymentStatusLabels, type BillingAccount, type BillingConfig, type TransferOrder } from "@/lib/billing";
 import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PageHeading } from "@/components/dashboard/dashboard";
+import { watchPaymentOrder } from "./payment-watcher";
 
 export function billingDate(value: string | null) {
   return value ? new Date(value).toLocaleString("vi-VN") : "—";
@@ -111,20 +112,31 @@ function LearnerOrder({ order, automatic, checkout = false, onChange }: { order:
     {error && <p className="error-message" role="alert">{error}</p>}
   </>;
 }
-export function BillingPage() {
+export function BillingPage({ linkedOrderId }: { linkedOrderId?: string }) {
   const router = useRouter();
   const config = useData<BillingConfig>("/billing/config");
   const account = useData<BillingAccount>("/billing/orders");
+  const linkedOrder = useData<{ order: TransferOrder | null }>(
+    linkedOrderId ? `/billing/orders/${encodeURIComponent(linkedOrderId)}` : null,
+  );
   const [busy, setBusy] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState<"monthly" | "yearly" | null>(null);
-  const [tab, setTab] = useState("checkout");
-  const [historyOrderId, setHistoryOrderId] = useState<string | null>(null);
+  const [tab, setTab] = useState(linkedOrderId ? "history" : "checkout");
+  const [historyOrderId, setHistoryOrderId] = useState<string | null>(linkedOrderId ?? null);
   const historyButton = useRef<HTMLButtonElement | null>(null);
+  const historyTab = useRef<HTMLButtonElement | null>(null);
   const previousSubscription = useRef<string | undefined>(undefined);
-  const active = account.data?.orders.find((o) => ["awaiting_transfer", "pending_review"].includes(o.status));
-  const historyOrder = account.data?.orders.find((order) => order.id === historyOrderId);
+  const active = account.data?.orders.find((order) => isOpenTransferOrder(order.status));
+  const activeId = active?.id;
+  const activeUserId = active?.userId;
+  const linked = linkedOrder.data?.order;
+  const historyOrder = account.data?.orders.find((order) => order.id === historyOrderId)
+    ?? (linked?.id === historyOrderId ? linked : null);
   const automaticActive = !!active && !!account.data?.automaticOrderIds.includes(active.id);
   const subscriptionSnapshot = account.data ? JSON.stringify(account.data.subscription) : undefined;
+  useEffect(() => {
+    if (activeId && activeUserId) watchPaymentOrder({ id: activeId, userId: activeUserId });
+  }, [activeId, activeUserId]);
   useEffect(() => {
     window.addEventListener("focus", account.refresh);
     return () => window.removeEventListener("focus", account.refresh);
@@ -145,10 +157,11 @@ export function BillingPage() {
     if (!selectedPeriod || busy) return;
     setBusy(true);
     try {
-      await api<TransferOrder>("/billing/orders", {
+      const order = await api<TransferOrder>("/billing/orders", {
         method: "POST",
         body: JSON.stringify({ period: selectedPeriod }),
       });
+      watchPaymentOrder(order);
       setSelectedPeriod(null);
       account.refresh();
       toast.success("Đơn thanh toán đã sẵn sàng.");
@@ -167,12 +180,12 @@ export function BillingPage() {
     { period: "yearly", label: "Premium 12 tháng", amount: config.data.yearlyAmount },
   ] as const;
   return <>
-    <PageHeading title="Gói học & thanh toán" description={config.data.automaticReconciliation ? "Chuyển khoản VietQR, xác nhận tự động qua SePay." : "Chuyển khoản ngân hàng, đối soát bởi quản trị viên."}><Button variant="outline" onClick={() => { account.refresh(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
+    <PageHeading title="Gói học & thanh toán" description={config.data.automaticReconciliation ? "Chuyển khoản VietQR, xác nhận tự động qua SePay." : "Chuyển khoản ngân hàng, đối soát bởi quản trị viên."}><Button variant="outline" onClick={() => { account.refresh(); linkedOrder.refresh(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
     <Card className="section-card payment-summary"><ShieldCheck /><div><h2>{premium ? "Premium đang hoạt động" : "Bạn đang dùng gói Free"}</h2><p>{premium ? sub.currentPeriodEnd ? `Có hiệu lực đến ${billingDate(sub.currentPeriodEnd)}.` : "Premium không giới hạn thời hạn." : config.data.enabled ? "Gói Premium mở sau khi giao dịch được xác nhận." : "Đăng ký Premium hiện tạm dừng."}</p></div></Card>
     <Tabs.Root value={tab} onValueChange={setTab}>
       <Tabs.List className="billing-tabs" aria-label="Gói học và thanh toán">
         <Tabs.Trigger className="btn btn-outline" value="checkout"><CreditCard size={16} aria-hidden="true" /> Đăng ký / gia hạn</Tabs.Trigger>
-        <Tabs.Trigger className="btn btn-outline" value="history"><History size={16} aria-hidden="true" /> Lịch sử giao dịch</Tabs.Trigger>
+        <Tabs.Trigger className="btn btn-outline" value="history" ref={historyTab}><History size={16} aria-hidden="true" /> Lịch sử giao dịch</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value="checkout">
         {active ? <Card className="section-card">
@@ -215,6 +228,13 @@ export function BillingPage() {
         <Card className="section-card">
           <h2>Lịch sử giao dịch đăng ký</h2>
           <p className="field-help">Chọn một đơn để xem chi tiết. Đơn chờ chuyển khoản có mã QR và nội dung chuyển khoản riêng.</p>
+          {linkedOrderId && !historyOrder && (linkedOrder.error || linkedOrder.data?.order === null) && (
+            <p className="payment-warning" role="status">
+              {linkedOrder.error
+                ? "Chưa tải được giao dịch từ liên kết. Vui lòng cập nhật trạng thái và thử lại."
+                : "Giao dịch từ liên kết không có trong tài khoản này."}
+            </p>
+          )}
           {!account.data.orders.length && <p>Chưa có đơn thanh toán nào.</p>}
           <div className="payment-history">{account.data.orders.map((order) => (
             <button type="button" key={order.id} aria-haspopup="dialog" onClick={(event) => {
@@ -235,7 +255,7 @@ export function BillingPage() {
     <Dialog open={Boolean(historyOrder)} onOpenChange={(open) => { if (!open) setHistoryOrderId(null); }}>
       {historyOrder && <DialogContent className={historyOrder.status === "awaiting_transfer" ? "payment-dialog" : undefined} onCloseAutoFocus={(event) => {
         event.preventDefault();
-        historyButton.current?.focus();
+        (historyButton.current ?? historyTab.current)?.focus();
       }}>
         <DialogTitle>Chi tiết giao dịch</DialogTitle>
         <DialogDescription>Tạo lúc {billingDate(historyOrder.createdAt)}</DialogDescription>
