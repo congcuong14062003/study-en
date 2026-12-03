@@ -241,6 +241,7 @@ export async function reconcileSepayTransfer(
         return { status: "order_not_open" } as const;
       }
       if (!isSepayReceiver(order, config)) return { status: "receiver_mismatch" } as const;
+      if (transaction.transferAmount !== order.amount) return { status: "amount_mismatch" } as const;
       const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
       if (user.banned) return { status: "account_locked" } as const;
 

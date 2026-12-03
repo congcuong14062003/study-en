@@ -42,6 +42,7 @@ export function isOpenTransferOrder(status: string) {
 export const sepayStatusLabels = {
   paid: "Đã mở hoặc gia hạn Premium",
   receiver_mismatch: "Ngân hàng hoặc tài khoản nhận không khớp",
+  amount_mismatch: "Số tiền thực nhận không khớp với giá của đơn",
   missing_or_ambiguous_order_code: "Thiếu mã đơn hoặc có nhiều mã đơn",
   order_not_found: "Không tìm thấy mã đơn",
   order_not_open: "Đơn đã xử lý hoặc không còn mở",

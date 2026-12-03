@@ -97,7 +97,7 @@ export function Pricing({ salesOpen }: { salesOpen: boolean }) {
               ))}
             </ul>
             <p className="field-help">
-              Cần đăng nhập để tạo đơn. {config?.automaticReconciliation ? "Quét QR để điền số tiền và mã đơn. Premium tự mở khi SePay xác nhận giao dịch khớp mã đơn." : "Quét QR, chuyển đúng số tiền và mã đơn. Premium mở sau khi admin đối soát tiền thực nhận."}
+              Cần đăng nhập để tạo đơn. {config?.automaticReconciliation ? "Quét QR để điền số tiền và mã đơn. Premium tự mở khi SePay xác nhận đúng số tiền và mã đơn." : "Quét QR, chuyển đúng số tiền và mã đơn. Premium mở sau khi admin đối soát tiền thực nhận."}
             </p>
           </Card>}
         </div>

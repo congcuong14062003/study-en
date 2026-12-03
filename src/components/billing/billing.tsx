@@ -60,7 +60,11 @@ export function TransferDetails({ order, showPaymentInstructions = true }: { ord
         </>}
       </dl>
     </div>
-    {showPaymentInstructions && <p className="payment-warning">{order.qrCodeUrl ? "QR đã có sẵn ngân hàng, số tài khoản, số tiền và mã đơn. " : "Hãy nhập số tiền và mã đơn nếu ứng dụng ngân hàng chưa điền sẵn. "}Kiểm tra người nhận, số tiền và nội dung <strong>{order.providerId}</strong> trước khi xác nhận.</p>}
+    {showPaymentInstructions && <p className="payment-warning">
+      {order.qrCodeUrl ? "QR đã điền sẵn thông tin chuyển khoản. " : "Nếu ứng dụng ngân hàng chưa điền sẵn, hãy nhập thông tin bên trên. "}
+      Kiểm tra người nhận và chuyển đúng <strong>{formatNumber(order.amount)}₫</strong> với nội dung <strong>{order.providerId}</strong>.
+      {order.status === "awaiting_transfer" && " Nếu đã chuyển sai số tiền, hãy liên hệ hỗ trợ để đối soát trước khi chuyển thêm."}
+    </p>}
     {showPaymentInstructions && order.instructions && <p className="payment-instructions">{order.instructions}</p>}
     {order.transferNote && <p><strong>Thông tin học viên:</strong> {order.transferNote}</p>}
     {order.receiptId && <a className="text-link" href={`/api/billing/images/${order.receiptId}`} target="_blank" rel="noreferrer">Xem ảnh biên lai đã gửi</a>}
@@ -95,7 +99,7 @@ function LearnerOrder({ order, automatic, checkout = false, onChange }: { order:
   return <>
     <TransferDetails order={order} showPaymentInstructions={awaitingTransfer} />
     {automatic && canTransfer && <div className="payment-report">
-      <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Premium sẽ tự mở khi nhận được giao dịch có đúng mã đơn. Trang này tự cập nhật.</p>
+      <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Premium sẽ tự mở khi số tiền và mã đơn khớp. Trang này tự cập nhật.</p>
       <div className="payment-actions">
         <Button variant="outline" aria-expanded={showManualReview} onClick={() => setShowManualReview((visible) => !visible)}>Đã chuyển nhưng chưa thấy cập nhật</Button>
         <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>
