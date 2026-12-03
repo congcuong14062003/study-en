@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, addPremiumMonths, premiumExtension, paymentImageType, vietQrUrl } from "../src/lib/billing";
 import { db } from "../src/lib/db";
-import { createTransferOrder } from "../src/services/billing";
+import { createTransferOrder, reconcileSepayTransfer } from "../src/services/billing";
+import { hasSepayAuthorization, sepayOrderReference, sepayTransactionSchema } from "../src/lib/sepay";
 
 function stubTransaction(t: TestContext, tx: unknown) {
   // Prisma exposes proxy methods; Node's descriptor-based mock.method cannot replace them.
@@ -94,4 +95,66 @@ test("new orders snapshot receiver, QR and server-owned prices; disabled checkou
   assert.match(saved.providerId as string, /^EM[A-F0-9]{12}$/);
   enabled = false;
   await assert.rejects(() => createTransferOrder("learner", "monthly"), /chưa được mở/);
+});
+
+test("SePay checks the webhook key and extracts a single EM code even when SePay code is null", () => {
+  const path = "https://example.com/api/webhooks/sepay";
+  const key = "test-webhook-key";
+  assert.equal(hasSepayAuthorization(new Request(path), key), false);
+  assert.equal(hasSepayAuthorization(new Request(path, { headers: { Authorization: `Apikey ${key}` } }), key), true);
+  const transaction = sepayTransactionSchema.parse({
+    id: 123, gateway: "Vietcombank", accountNumber: "00123456", transferType: "in", transferAmount: 199000,
+    code: null, content: "NAPAS em0123456789ab chuyen tien", referenceCode: "",
+  });
+  assert.equal(sepayOrderReference(transaction), "EM0123456789AB");
+  assert.equal(sepayOrderReference({ ...transaction, code: "EMBBBBBBBBBBBB" }), null);
+  assert.equal(sepayOrderReference({ ...transaction, content: "XEM0123456789ABC" }), null);
+});
+
+test("SePay activates a matching order once and preserves the existing Premium term", async (t) => {
+  const config = { apiKey: "test", gateway: "vietcombank", bankCode: "970436", accountNumber: "00123456" };
+  const transaction = sepayTransactionSchema.parse({
+    id: 123, gateway: "Vietcombank", accountNumber: config.accountNumber, transferType: "in", transferAmount: 199000,
+    code: null, content: "NAPAS EM0123456789AB chuyen tien", referenceCode: "ft-test",
+  });
+  const order = {
+    id: "order", userId: "learner", providerId: "EM0123456789AB", method: "bank_transfer", currency: "VND",
+    status: "awaiting_transfer", amount: 199000, period: "monthly", bankCode: config.bankCode, accountNumber: config.accountNumber,
+  };
+  const user = {
+    name: "Learner", email: "learner@example.com", role: "PREMIUM", banned: false,
+    subscription: { plan: "PREMIUM", status: "active", currentPeriodEnd: new Date("2099-01-31T09:15:00Z") },
+  };
+  let paymentUpdates = 0;
+  let notificationCount = 0;
+  let reconciledData: Record<string, unknown> = {};
+  let newExpiry: Date | null = null;
+  stubTransaction(t, {
+    $queryRaw: async () => [],
+    payment: {
+      findUnique: async () => order,
+      findFirst: async () => paymentUpdates ? order : null,
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        paymentUpdates++;
+        reconciledData = data;
+        order.status = "paid";
+        return order;
+      },
+    },
+    user: { findUniqueOrThrow: async () => user, update: async () => user },
+    subscription: { upsert: async ({ update }: { update: { currentPeriodEnd: Date } }) => { newExpiry = update.currentPeriodEnd; } },
+    notification: { create: async () => { notificationCount++; } },
+  });
+
+  assert.equal((await reconcileSepayTransfer({ ...transaction, transferType: "out" }, config)).status, "outgoing");
+  assert.equal((await reconcileSepayTransfer({ ...transaction, accountNumber: "wrong" }, config)).status, "receiver_mismatch");
+  assert.equal((await reconcileSepayTransfer({ ...transaction, transferAmount: 198000 }, config)).status, "amount_mismatch");
+  assert.equal(paymentUpdates, 0);
+  assert.equal((await reconcileSepayTransfer(transaction, config)).status, "paid");
+  assert.equal((await reconcileSepayTransfer(transaction, config)).status, "duplicate");
+  assert.equal(paymentUpdates, 1);
+  assert.equal(notificationCount, 1);
+  assert.equal(reconciledData.sepayTransactionId, "123");
+  assert.equal(reconciledData.bankTransactionId, "FT-TEST");
+  assert.deepEqual(newExpiry, new Date("2099-02-28T09:15:00Z"));
 });

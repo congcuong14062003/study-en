@@ -8,10 +8,10 @@ import { Card, Badge } from "./ui/card";
 import { Button } from "./ui/button";
 import { formatNumber } from "@/lib/utils";
 import { useData } from "@/hooks/use-data";
-import type { BillingSettings } from "@/lib/billing";
+import type { BillingConfig } from "@/lib/billing";
 export function Pricing({ salesOpen }: { salesOpen: boolean }) {
   const [yearly, setYearly] = useState(false);
-  const { data: config } = useData<BillingSettings>("/billing/config");
+  const { data: config } = useData<BillingConfig>("/billing/config");
   return (
     <>
       <Navbar />
@@ -97,8 +97,7 @@ export function Pricing({ salesOpen }: { salesOpen: boolean }) {
               ))}
             </ul>
             <p className="field-help">
-              Cần đăng nhập để tạo đơn. Quét QR, chuyển đúng số tiền và mã đơn;
-              Premium mở sau khi admin đối soát tiền thực nhận.
+              Cần đăng nhập để tạo đơn. Quét QR và chuyển đúng số tiền, mã đơn. {config?.automaticReconciliation ? "Premium tự mở khi SePay xác nhận giao dịch." : "Premium mở sau khi admin đối soát tiền thực nhận."}
             </p>
           </Card>}
         </div>

@@ -90,7 +90,7 @@ function ReviewDialog({ order, close, done }: { order: TransferOrder; close: () 
         <Button type="submit" disabled={busy || (decision === "approve" && !confirmed)}><ShieldCheck size={17} /> {busy ? "Đang xử lý…" : decision === "approve" ? "Xác nhận tiền & mở Premium" : "Ghi nhận từ chối"}</Button>
       </fieldset>
       {error && <p className="error-message" role="alert">{error}</p>}
-    </form> : <p className="field-help">{order.bankTransactionId ? `Mã ngân hàng: ${order.bankTransactionId} · ` : ""}Đối soát: {billingDate(order.reviewedAt)}{order.reviewedBy ? ` · Admin: ${order.reviewedBy}` : ""}. Không thể duyệt lại hoặc tự ý hoàn tiền từ màn hình này.</p>}
+    </form> : <p className="field-help">{order.sepayTransactionId ? `SePay #${order.sepayTransactionId} · ` : ""}{order.bankTransactionId ? `Mã ngân hàng: ${order.bankTransactionId} · ` : ""}Đối soát: {billingDate(order.reviewedAt)}{order.reviewedBy ? ` · Admin: ${order.reviewedBy}` : ""}. Không thể duyệt lại hoặc tự ý hoàn tiền từ màn hình này.</p>}
   </DialogContent></Dialog>;
 }
 type AdminBillingData = { settings: BillingSettings; orders: TransferOrder[]; pagination: PaginationMeta; pendingCount: number };

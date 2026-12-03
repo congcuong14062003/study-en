@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { useData } from "@/hooks/use-data";
 import { api, formatNumber } from "@/lib/utils";
-import { paymentStatusLabels, type BillingAccount, type BillingSettings, type TransferOrder } from "@/lib/billing";
+import { paymentStatusLabels, type BillingAccount, type BillingConfig, type TransferOrder } from "@/lib/billing";
 import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
@@ -60,10 +60,11 @@ export function TransferDetails({ order }: { order: TransferOrder }) {
     {order.status === "paid" && <p className="success-message">Premium đã được mở. {order.premiumUntil ? `Thời hạn sau giao dịch: ${billingDate(order.premiumUntil)}.` : "Không giới hạn thời hạn."}</p>}
   </div>;
 }
-function LearnerOrder({ order, onChange }: { order: TransferOrder; onChange: () => void }) {
+function LearnerOrder({ order, automatic, onChange }: { order: TransferOrder; automatic: boolean; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [showManualReview, setShowManualReview] = useState(false);
   async function action(kind: "report" | "cancel") {
     if (kind === "cancel" && !window.confirm("Chỉ hủy nếu bạn CHƯA chuyển tiền. Hủy đơn này?")) return;
     setBusy(true); setError("");
@@ -83,11 +84,18 @@ function LearnerOrder({ order, onChange }: { order: TransferOrder; onChange: () 
   }
   return <Card className="section-card">
     <TransferDetails order={order} />
-    {["awaiting_transfer", "rejected"].includes(order.status) && <div className="payment-report">
+    {automatic && order.status === "awaiting_transfer" && <div className="payment-report">
+      <p role="status">Đang chờ ngân hàng xác nhận qua SePay. Sau khi bạn chuyển đúng số tiền và mã đơn, Premium sẽ tự mở. Trang này tự cập nhật.</p>
+      <div className="payment-actions">
+        <Button variant="outline" aria-expanded={showManualReview} onClick={() => setShowManualReview((visible) => !visible)}>Đã chuyển nhưng chưa thấy cập nhật</Button>
+        <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>
+      </div>
+    </div>}
+    {(order.status === "rejected" || (order.status === "awaiting_transfer" && (!automatic || showManualReview))) && <div className="payment-report">
       <label>Ảnh biên lai (tùy chọn, PNG/JPEG/WebP dưới 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { void receipt(e.target.files?.[0]); e.target.value = ""; }} /></label>
       <label>Thông tin chuyển khoản (tên người chuyển / mã giao dịch, tùy chọn)<textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} disabled={busy} placeholder="Không gửi mật khẩu, OTP hoặc thông tin thẻ." /></label>
       <p className="field-help">Biên lai không thay thế xác nhận từ ngân hàng. Chỉ bấm nút bên dưới sau khi đã chuyển khoản thành công.</p>
-      <div className="payment-actions"><Button disabled={busy} onClick={() => void action("report")}>{busy ? "Đang xử lý…" : order.status === "rejected" ? "Yêu cầu đối soát lại đơn này" : "Tôi đã chuyển khoản · Gửi đối soát"}</Button>{order.status === "awaiting_transfer" && <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>}</div>
+      <div className="payment-actions"><Button disabled={busy} onClick={() => void action("report")}>{busy ? "Đang xử lý…" : order.status === "rejected" ? "Yêu cầu đối soát lại đơn này" : "Tôi đã chuyển khoản · Gửi đối soát"}</Button>{!automatic && order.status === "awaiting_transfer" && <Button variant="outline" disabled={busy} onClick={() => void action("cancel")}>Hủy đơn chưa chuyển tiền</Button>}</div>
     </div>}
     {order.status === "pending_review" && <p className="payment-warning">Yêu cầu đã đến admin. Đang chờ kiểm tra số tiền, nội dung và giao dịch thực nhận. Không chuyển thêm tiền cho đơn này.</p>}
     {order.status === "rejected" && <p className="field-help">Nếu bạn đã chuyển tiền, hãy liên hệ quản trị viên và cung cấp mã đơn này để đối soát lại; không chuyển lại tiền chỉ vì đơn bị từ chối.</p>}
@@ -96,18 +104,31 @@ function LearnerOrder({ order, onChange }: { order: TransferOrder; onChange: () 
 }
 export function BillingPage() {
   const router = useRouter();
-  const config = useData<BillingSettings>("/billing/config");
+  const config = useData<BillingConfig>("/billing/config");
   const account = useData<BillingAccount>("/billing/orders");
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const previousSubscription = useRef<string | undefined>(undefined);
   const active = account.data?.orders.find((o) => ["awaiting_transfer", "pending_review"].includes(o.status));
   const current = account.data?.orders.find((o) => o.id === selected) || active || account.data?.orders[0];
+  const automaticActive = !!active && !!account.data?.automaticOrderIds.includes(active.id);
+  const subscriptionSnapshot = account.data ? JSON.stringify(account.data.subscription) : undefined;
   useEffect(() => {
-    function refresh() { account.refresh(); router.refresh(); }
-    window.addEventListener("focus", refresh);
-    const timer = active?.status === "pending_review" ? setInterval(refresh, 20000) : undefined;
-    return () => { window.removeEventListener("focus", refresh); if (timer) clearInterval(timer); };
-  }, [active?.status, account.refresh, router]);
+    window.addEventListener("focus", account.refresh);
+    return () => window.removeEventListener("focus", account.refresh);
+  }, [account.refresh]);
+  useEffect(() => {
+    if (account.loading || (!automaticActive && active?.status !== "pending_review")) return;
+    const timer = window.setTimeout(account.refresh, automaticActive ? 5000 : 20000);
+    return () => window.clearTimeout(timer);
+  }, [account.loading, account.refresh, active?.status, automaticActive]);
+  useEffect(() => {
+    if (subscriptionSnapshot === undefined) return;
+    if (previousSubscription.current !== undefined && previousSubscription.current !== subscriptionSnapshot) {
+      router.refresh();
+    }
+    previousSubscription.current = subscriptionSnapshot;
+  }, [router, subscriptionSnapshot]);
   async function create(period: "monthly" | "yearly") {
     setBusy(true);
     try {
@@ -124,8 +145,8 @@ export function BillingPage() {
   const premium = sub?.plan === "PREMIUM" && sub.status === "active" && (!sub.currentPeriodEnd || Date.parse(sub.currentPeriodEnd) > Date.now());
   const lifetime = premium && !sub.currentPeriodEnd;
   return <>
-    <PageHeading title="Gói học & thanh toán" description="Chuyển khoản ngân hàng, đối soát bởi quản trị viên."><Button variant="outline" onClick={() => { account.refresh(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
-    <Card className="section-card payment-summary"><ShieldCheck /><div><h2>{premium ? "Premium đang hoạt động" : "Bạn đang dùng gói Free"}</h2><p>{premium ? sub.currentPeriodEnd ? `Có hiệu lực đến ${billingDate(sub.currentPeriodEnd)}.` : "Premium không giới hạn thời hạn." : config.data.enabled ? "Gói Premium mở sau khi admin xác nhận đã nhận đủ tiền." : "Đăng ký Premium hiện tạm dừng."}</p></div></Card>
+    <PageHeading title="Gói học & thanh toán" description={config.data.automaticReconciliation ? "Chuyển khoản VietQR, xác nhận tự động qua SePay." : "Chuyển khoản ngân hàng, đối soát bởi quản trị viên."}><Button variant="outline" onClick={() => { account.refresh(); config.refresh(); router.refresh(); }}><RefreshCw size={16} /> Cập nhật trạng thái</Button></PageHeading>
+    <Card className="section-card payment-summary"><ShieldCheck /><div><h2>{premium ? "Premium đang hoạt động" : "Bạn đang dùng gói Free"}</h2><p>{premium ? sub.currentPeriodEnd ? `Có hiệu lực đến ${billingDate(sub.currentPeriodEnd)}.` : "Premium không giới hạn thời hạn." : config.data.enabled ? "Gói Premium mở sau khi giao dịch được xác nhận." : "Đăng ký Premium hiện tạm dừng."}</p></div></Card>
     {!active && !lifetime && config.data.enabled && <Card className="section-card">
       <h2>Đăng ký Premium</h2>
       {config.data.enabled ? <div className="payment-actions">
@@ -134,7 +155,7 @@ export function BillingPage() {
       </div> : <p>Chuyển khoản chưa được mở. Quản trị viên cần cấu hình thông tin ngân hàng trước; QR sẽ được sinh tự động.</p>}
     </Card>}
     {active && current?.id !== active.id && <Button onClick={() => setSelected(active.id)}>Quay lại đơn đang chờ · {active.providerId}</Button>}
-    {current && <LearnerOrder key={current.id} order={current} onChange={account.refresh} />}
+    {current && <LearnerOrder key={current.id} order={current} automatic={account.data.automaticOrderIds.includes(current.id)} onChange={account.refresh} />}
     <Card className="section-card"><h2>Lịch sử đăng ký</h2><p className="field-help">Hiển thị tối đa 100 đơn gần nhất. Không tự động gia hạn hoặc trừ tiền.</p>
       {!account.data.orders.length && <p>Chưa có đơn thanh toán nào.</p>}
       <div className="payment-history">{account.data.orders.map((o) => <button key={o.id} className={current?.id === o.id ? "active" : ""} onClick={() => setSelected(o.id)}><span><strong>{o.providerId}</strong><small>{billingDate(o.createdAt)}</small></span><span>{formatNumber(o.amount)}₫<small>{paymentStatusLabels[o.status] || o.status}</small></span></button>)}</div>

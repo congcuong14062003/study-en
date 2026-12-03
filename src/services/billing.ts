@@ -6,7 +6,8 @@ import { lockUser } from "./learning";
 import { billingPeriodSchema, billingSettingsSchema, defaultBillingSettings, paymentReviewSchema, premiumExtension, transferReportSchema, vietQrUrl } from "@/lib/billing";
 import { paginationMeta, readPagination } from "@/lib/pagination";
 import { sendBillingReviewEmail, sendPremiumActivatedEmail } from "@/lib/billing-email";
-import type { Prisma } from "@prisma/client";
+import { sepayConfig, sepayOrderReference, type SepayTransaction } from "@/lib/sepay";
+import { Prisma, type Payment } from "@prisma/client";
 
 const method = "bank_transfer";
 const openStatuses = ["awaiting_transfer", "pending_review"];
@@ -24,7 +25,16 @@ const settingsSelect = {
 
 export async function readBillingSettings() {
   const settings = await db.bankTransferSettings.findUnique({ where: { id: "bank-transfer" }, select: settingsSelect }) || defaultBillingSettings;
-  return premiumSalesOpen() ? settings : { ...settings, enabled: false };
+  const enabled = premiumSalesOpen() && settings.enabled;
+  const sepay = sepayConfig();
+  return { ...settings, enabled, automaticReconciliation: enabled && isSepayReceiver(settings, sepay) };
+}
+
+function isSepayReceiver(
+  receiver: { bankCode: string | null; accountNumber: string | null },
+  config: ReturnType<typeof sepayConfig>,
+) {
+  return Boolean(config && receiver.bankCode === config.bankCode && receiver.accountNumber === config.accountNumber);
 }
 export async function saveBillingSettings(adminId: string, raw: unknown) {
   const data = billingSettingsSchema.parse(raw);
@@ -38,7 +48,9 @@ export async function billingAccount(userId: string) {
     db.payment.findMany({ where: { userId, method }, select: orderSelect, orderBy: { createdAt: "desc" }, take: 100 }),
     db.subscription.findUnique({ where: { userId }, select: { plan: true, status: true, currentPeriodEnd: true } }),
   ]);
-  return { orders, subscription };
+  const sepay = sepayConfig();
+  const automaticOrderIds = orders.filter((order) => isSepayReceiver(order, sepay)).map((order) => order.id);
+  return { orders, subscription, automaticOrderIds };
 }
 export async function createTransferOrder(userId: string, raw: unknown) {
   if (!premiumSalesOpen()) throw new ApiError("Đăng ký Premium đang tạm dừng.", 409);
@@ -143,11 +155,102 @@ export async function adminBilling(search: URLSearchParams) {
   const { page, pageSize, skip } = readPagination(search, 20, 50);
   const [settings, orders, total, pendingCount] = await Promise.all([
     readBillingSettings(),
-    db.payment.findMany({ where, select: { ...orderSelect, bankTransactionId: true, reviewedBy: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: "desc" }, skip, take: pageSize }),
+    db.payment.findMany({ where, select: { ...orderSelect, bankTransactionId: true, sepayTransactionId: true, reviewedBy: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: "desc" }, skip, take: pageSize }),
     db.payment.count({ where }), db.payment.count({ where: { method, status: "pending_review" } }),
   ]);
   return { settings, orders, pagination: paginationMeta(total, page, pageSize), pendingCount };
 }
+
+async function activatePremium(
+  tx: Prisma.TransactionClient,
+  order: Payment,
+  user: { role: string; name: string | null; email: string; subscription: { plan: string; status: string; currentPeriodEnd: Date | null } | null },
+  reconciliation: Pick<Payment, "bankTransactionId" | "reviewedBy" | "reviewNote"> & { sepayTransactionId?: string },
+  now: Date,
+) {
+  const period = billingPeriodSchema.parse(order.period);
+  const end = premiumExtension(user.subscription, period, now);
+  const payment = await tx.payment.update({ where: { id: order.id }, data: {
+    ...reconciliation, status: "paid", reviewedAt: now, premiumUntil: end,
+  }, select: orderSelect });
+  await tx.subscription.upsert({ where: { userId: order.userId },
+    create: { userId: order.userId, plan: "PREMIUM", status: "active", currentPeriodEnd: end },
+    update: { plan: "PREMIUM", status: "active", currentPeriodEnd: end },
+  });
+  if (user.role !== "ADMIN") await tx.user.update({ where: { id: order.userId }, data: { role: "PREMIUM" } });
+  await tx.notification.create({ data: { userId: order.userId, type: "payment", title: "Premium đã được kích hoạt!",
+    body: `Đã xác nhận thanh toán ${order.providerId}. ${end ? `Gói có hiệu lực đến ${end.toLocaleDateString("vi-VN")}.` : "Gói không giới hạn thời hạn."}`, href: "/billing" } });
+  return {
+    payment,
+    email: {
+      providerId: order.providerId,
+      amount: order.amount,
+      learnerName: user.name,
+      learnerEmail: user.email,
+      premiumUntil: end,
+    },
+  };
+}
+
+export async function notifyPremiumActivated(email: Parameters<typeof sendPremiumActivatedEmail>[0]) {
+  try {
+    await sendPremiumActivatedEmail(email);
+  } catch (error) {
+    console.error(
+      "Không gửi được email xác nhận Premium cho học viên:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+  }
+}
+
+export async function reconcileSepayTransfer(
+  transaction: SepayTransaction,
+  config: NonNullable<ReturnType<typeof sepayConfig>>,
+) {
+  if (transaction.transferType !== "in") return { status: "outgoing" } as const;
+  if (transaction.gateway !== config.gateway || transaction.accountNumber !== config.accountNumber) {
+    return { status: "receiver_mismatch" } as const;
+  }
+  const providerId = sepayOrderReference(transaction);
+  if (!providerId) return { status: "missing_or_ambiguous_order_code" } as const;
+
+  const sepayTransactionId = String(transaction.id);
+  const bankTransactionId = transaction.referenceCode || null;
+  const usedTransaction: Prisma.PaymentWhereInput = {
+    OR: [{ sepayTransactionId }, ...(bankTransactionId ? [{ bankTransactionId }] : [])],
+  };
+  try {
+    return await db.$transaction(async (tx) => {
+      const target = await tx.payment.findUnique({ where: { providerId }, select: { userId: true } });
+      if (!target) return { status: "order_not_found" } as const;
+      await lockUser(tx, target.userId);
+      if (await tx.payment.findFirst({ where: usedTransaction, select: { id: true } })) {
+        return { status: "duplicate" } as const;
+      }
+      const order = await tx.payment.findUnique({ where: { providerId } });
+      if (!order || order.method !== method || order.currency !== "VND" || !openStatuses.includes(order.status)) {
+        return { status: "order_not_open" } as const;
+      }
+      if (!isSepayReceiver(order, config)) return { status: "receiver_mismatch" } as const;
+      if (order.amount !== transaction.transferAmount) return { status: "amount_mismatch" } as const;
+      const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
+      if (user.banned) return { status: "account_locked" } as const;
+
+      const { email } = await activatePremium(tx, order, user, {
+        bankTransactionId, sepayTransactionId, reviewedBy: null, reviewNote: "Đã đối soát tự động qua SePay.",
+      }, new Date());
+      return { status: "paid", email } as const;
+    });
+  } catch (error) {
+    // Two orders can be locked independently. The unique indexes arbitrate concurrent use of the same transfer.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" &&
+        await db.payment.findFirst({ where: usedTransaction, select: { id: true } })) {
+      return { status: "duplicate" } as const;
+    }
+    throw error;
+  }
+}
+
 export async function reviewTransferOrder(adminId: string, id: string, raw: unknown) {
   const decision = paymentReviewSchema.parse(raw);
   const target = await db.payment.findFirst({ where: { id, method }, select: { userId: true } });
@@ -177,39 +280,10 @@ export async function reviewTransferOrder(adminId: string, id: string, raw: unkn
       throw new ApiError("Mã giao dịch ngân hàng này đã được dùng cho đơn khác.", 409);
     const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId }, include: { subscription: true } });
     if (user.banned) throw new ApiError("Tài khoản này đang bị khóa. Hãy kiểm tra trước khi mở gói.", 409);
-    const period = billingPeriodSchema.parse(order.period);
-    const end = premiumExtension(user.subscription, period, now);
-    await tx.subscription.upsert({ where: { userId: order.userId },
-      create: { userId: order.userId, plan: "PREMIUM", status: "active", currentPeriodEnd: end },
-      update: { plan: "PREMIUM", status: "active", currentPeriodEnd: end },
-    });
-    if (user.role !== "ADMIN") await tx.user.update({ where: { id: order.userId }, data: { role: "PREMIUM" } });
-    const result = await tx.payment.update({ where: { id }, data: {
-      status: "paid", reviewedAt: now, reviewedBy: adminId, reviewNote: decision.reviewNote,
-      bankTransactionId: decision.bankTransactionId, premiumUntil: end,
-    }, select: orderSelect });
-    await tx.notification.create({ data: { userId: order.userId, type: "payment", title: "Premium đã được kích hoạt!",
-      body: `Đã xác nhận thanh toán ${order.providerId}. ${end ? `Gói có hiệu lực đến ${end.toLocaleDateString("vi-VN")}.` : "Gói không giới hạn thời hạn."}`, href: "/billing" } });
-    return {
-      payment: result,
-      email: {
-        providerId: order.providerId,
-        amount: order.amount,
-        learnerName: user.name,
-        learnerEmail: user.email,
-        premiumUntil: end,
-      },
-    };
+    return activatePremium(tx, order, user, {
+      bankTransactionId: decision.bankTransactionId, reviewedBy: adminId, reviewNote: decision.reviewNote,
+    }, now);
   });
-  if (outcome.email) {
-    try {
-      await sendPremiumActivatedEmail(outcome.email);
-    } catch (error) {
-      console.error(
-        "Không gửi được email xác nhận Premium cho học viên:",
-        error instanceof Error ? error.message : "Unknown error",
-      );
-    }
-  }
+  if (outcome.email) await notifyPremiumActivated(outcome.email);
   return outcome.payment;
 }

@@ -34,6 +34,7 @@ export const paymentStatusLabels: Record<string, string> = {
   paid: "Đã xác nhận · Premium đã mở", rejected: "Chưa được xác nhận", cancelled: "Đã hủy",
 };
 export type BillingSettings = z.infer<typeof billingSettingsSchema>;
+export type BillingConfig = BillingSettings & { automaticReconciliation: boolean };
 export const defaultBillingSettings: BillingSettings = {
   enabled: false, bankName: "", bankCode: "", accountName: "", accountNumber: "", instructions: "",
   monthlyAmount: 199000, yearlyAmount: 1788000,
@@ -45,12 +46,13 @@ export type TransferOrder = {
   accountNumber: string | null; instructions: string | null; qrImageId: string | null;
   receiptId: string | null; transferNote: string | null; reportedAt: string | null;
   reviewedAt: string | null; reviewNote: string | null; createdAt: string; premiumUntil: string | null;
-  bankTransactionId?: string | null; reviewedBy?: string | null;
+  bankTransactionId?: string | null; sepayTransactionId?: string | null; reviewedBy?: string | null;
   user?: { name: string | null; email: string };
 };
 export type BillingAccount = {
   orders: TransferOrder[];
   subscription: { plan: string; status: string; currentPeriodEnd: string | null } | null;
+  automaticOrderIds: string[];
 };
 // Same Quick Link mechanism as luxhomes_server/payment.model.js. Never accept
 // a client-provided URL, amount or transfer reference for an actual order.

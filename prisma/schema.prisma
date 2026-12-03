@@ -477,6 +477,7 @@ model Payment {
   reviewedBy String?
   reviewNote String?
   bankTransactionId String? @unique
+  sepayTransactionId String? @unique
   premiumUntil DateTime?
   user User @relation(fields:[userId], references:[id], onDelete:Cascade)
   @@index([method,status,createdAt])
