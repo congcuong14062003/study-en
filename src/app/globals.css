@@ -8092,7 +8092,11 @@ details.payment-warning > summary { cursor: pointer; font-weight: 650; }
 .vocabulary-example-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .vocabulary-example-controls > .audio-button { flex-wrap: wrap; max-width: 100%; }
 .pronunciation-trigger { white-space: normal; min-height: 40px; text-align: left; }
-.vocabulary-card > .pronunciation-trigger, .dictionary-entry > .pronunciation-trigger { align-self: flex-start; margin-top: 10px; }
+.dictionary-entry > .pronunciation-trigger { align-self: flex-start; margin-top: 10px; }
+.word-practice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vocabulary-spelling-trigger { white-space: normal; min-height: 40px; text-align: left; }
+.spelling-check-form .input { font-size: 16px; }
+.spelling-check-form strong { overflow-wrap: anywhere; }
 .pronunciation-dialog .dialog-close { min-width: 44px; min-height: 44px; }
 .pronunciation-dialog h2 { padding-right: 42px; }
 .pronunciation-target { padding: 14px; margin-bottom: 10px; background: var(--bg); border-radius: 10px; color: var(--text); font-size: 18px; line-height: 1.7; overflow-wrap: anywhere; }

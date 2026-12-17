@@ -41,6 +41,7 @@ import { useLearningLanguage } from "./language-switcher";
 import { learningLanguages } from "@/lib/languages";
 import { ChineseTextTools } from "./chinese-text-tools";
 import { PronunciationCheck } from "./pronunciation-check";
+import { VocabularySpellingCheck } from "./vocabulary-spelling-check";
 export type Word = Vocabulary & {
   review?: UserVocabulary | null;
 };
@@ -173,7 +174,12 @@ export function VocabularyCard({
         {word.pinyin || word.ipa} <span>{word.partOfSpeech}</span>
       </div>
       <h3>{word.meaning}</h3>
-      <PronunciationCheck text={word.word} language={word.language} />
+      <div className="word-practice-actions">
+        <PronunciationCheck text={word.word} language={word.language} />
+        {word.language === "en" && (
+          <VocabularySpellingCheck word={word.word} meaning={word.meaning} />
+        )}
+      </div>
       <ChineseTextTools text={word.word} pinyin={word.pinyin} language={word.language} />
       {word.imageUrl && (
         <Image
