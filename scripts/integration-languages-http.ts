@@ -30,7 +30,7 @@ async function main() {
       return response.json();
     }
     await request("learning-language", "POST", { language: "zh" }, 401, false);
-    await request("learning-language", "POST", { language: "fr" }, 400);
+    await request("learning-language", "POST", { language: "invalid" }, 400);
     await request("speaking/phonetics", "POST", { text: "I usually wake up at seven o'clock." }, 401, false);
     const phonetics = await request("speaking/phonetics", "POST", { text: "I usually wake up at seven o'clock." });
     assert.equal(phonetics.source, "builtin", "Default English readings must not require AI");

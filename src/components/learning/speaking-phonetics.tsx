@@ -7,7 +7,8 @@ import { chinesePinyinReading } from "@/lib/chinese-pinyin-reading";
 import { builtinEnglishPhonetics, englishIpaSchema, type EnglishPhonetics } from "@/lib/speaking-phonetics";
 
 export function SpeakingPhonetics({ text, language, pinyin }: { text: string; language?: string; pinyin?: string | null }) {
-  const chinese = language === "zh" || /\p{Script=Han}/u.test(text);
+  if (language && language !== "en" && language !== "zh") return null;
+  const chinese = language === "zh" || (!language && /\p{Script=Han}/u.test(text));
   return <Phonetics key={`${chinese}:${text}:${pinyin || ""}`} text={text} chinese={chinese} savedPinyin={pinyin} />;
 }
 

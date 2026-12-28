@@ -4,6 +4,7 @@ import { Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { speechLanguage } from "@/lib/languages";
+import { useLearningLanguage } from "./language-switcher";
 
 function languageVoices(lang: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window))
@@ -60,7 +61,7 @@ function defaultVoice(
 
 export function speak(
   text: string,
-  lang = speechLanguage(text),
+  lang: string = speechLanguage(text),
   rate = 1,
   voiceURI?: string,
 ) {
@@ -82,13 +83,15 @@ export function speak(
 }
 export function AudioButton({
   text,
-  lang = speechLanguage(text),
+  lang,
   label,
 }: {
   text: string;
   lang?: string;
   label?: string;
 }) {
+  const language = useLearningLanguage();
+  lang = lang || speechLanguage(text, language);
   const voices = useLanguageVoices(lang);
   const [voiceURI, setVoiceURI] = useState("");
   const [rate, setRate] = useState(1);
@@ -159,7 +162,7 @@ export function MediaAudioPlayer({
         </span>
         <div>
           <h3>{title || "Nghe và luyện tập"}</h3>
-          <p>Bản thu âm · {speechLanguage(text) === "zh-CN" ? "Tiếng Trung" : "Tiếng Anh"}</p>
+          <p>Bản thu âm</p>
         </div>
         <select
           aria-label="Tốc độ bản thu"
@@ -249,7 +252,8 @@ export function AudioPlayer({
     [speed, setSpeed] = useState(1),
     [transcript, setTranscript] = useState(false),
     [translated, setTranslated] = useState(false);
-  const lang = speechLanguage(text);
+  const language = useLearningLanguage();
+  const lang = speechLanguage(text, language);
   const voices = useLanguageVoices(lang);
   const [voiceURI, setVoiceURI] = useState("");
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);

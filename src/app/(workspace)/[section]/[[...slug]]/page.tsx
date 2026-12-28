@@ -5,6 +5,8 @@ import { currentUser } from "@/lib/auth";
 import { AppShell } from "@/components/layout/app-shell";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { Courses } from "@/components/course/courses";
+import { LearningRoadmap } from "@/components/course/learning-roadmap";
+import { PronunciationChart } from "@/components/learning/pronunciation-chart";
 import { VocabularyPage, Flashcards } from "@/components/learning/vocabulary";
 import { ContentLibrary } from "@/components/learning/content-library";
 import { QuizPage } from "@/components/quiz/quiz-player";
@@ -21,7 +23,7 @@ import {
 } from "@/components/account/progress-pages";
 import { ProfileSettings } from "@/components/account/profile-settings";
 import { LoadingSkeleton } from "@/components/ui/states";
-import { learningLanguage } from "@/lib/languages";
+import { learningLanguage, practiceQuizId } from "@/lib/languages";
 import { premiumSalesOpen } from "@/lib/premium-sales";
 import { billingOrderPath } from "@/lib/billing";
 const ExamHub = nextDynamic(
@@ -67,6 +69,7 @@ const routeTitles: Record<string, string> = {
   grammar: "Ngữ pháp",
   listening: "Luyện nghe",
   speaking: "Luyện nói",
+  pronunciation: "Phát âm & Pinyin",
   reading: "Luyện đọc",
   writing: "Luyện viết",
   "ai-tutor": "AI Tutor",
@@ -140,7 +143,7 @@ export default async function Page({ params, searchParams }: Props) {
   )
     notFound();
   const user = await currentUser();
-  if (section === "exams" && learningLanguage(user?.profile?.targetLanguage) === "zh")
+  if (["exams", "placement-test"].includes(section) && learningLanguage(user?.profile?.targetLanguage) !== "en")
     redirect("/courses");
   if (!user && section !== "courses") {
     const callbackUrl = linkedOrderId ? billingOrderPath(linkedOrderId) : `/${section}${id ? `/${id}` : ""}`;
@@ -177,7 +180,7 @@ export default async function Page({ params, searchParams }: Props) {
     case "quiz":
       content = (
         <QuizPage
-          quizId={`practice-${learningLanguage(user?.profile?.targetLanguage) === "zh" ? "zh-" : ""}${["vocabulary", "grammar", "reading", "listening"].includes(String(query.type)) ? query.type : "vocabulary"}`}
+          quizId={practiceQuizId(learningLanguage(user?.profile?.targetLanguage), ["vocabulary", "grammar", "reading", "listening"].includes(String(query.type)) ? String(query.type) : "vocabulary")}
         />
       );
       break;
@@ -195,6 +198,9 @@ export default async function Page({ params, searchParams }: Props) {
       break;
     case "speaking":
       content = <Speaking />;
+      break;
+    case "pronunciation":
+      content = <PronunciationChart />;
       break;
     case "writing":
       content = <Writing />;
@@ -217,8 +223,10 @@ export default async function Page({ params, searchParams }: Props) {
     case "analytics":
     case "calendar":
     case "achievements":
-    case "study-plan":
       content = <ProgressPages section={section} />;
+      break;
+    case "study-plan":
+      content = <LearningRoadmap signedIn={Boolean(user)} withLanguages />;
       break;
     case "leaderboard":
       content = <Leaderboard userId={user!.id} />;

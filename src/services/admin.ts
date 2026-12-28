@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { isAIConfigured } from "@/lib/ai-config";
 import { ApiError } from "@/lib/security";
 import { courseSchema } from "@/lib/validation";
-import { learningLanguageSchema } from "@/lib/languages";
+import { learningLanguageSchema, learningLevels, learningLanguages } from "@/lib/languages";
+import { lessonContentKey } from "@/lib/lesson-content";
 import { paginationMeta, readPagination } from "@/lib/pagination";
 import type { Prisma } from "@prisma/client";
 const str = z.string().min(1).max(12000);
@@ -25,7 +26,7 @@ export const cmsSchemas = {
     example: str,
     translation: str,
     category: str,
-    level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2", "Nhập môn", "Cơ bản", "Trung cấp", "Nâng cao"]),
+    level: z.enum(learningLevels),
     synonyms: strings,
     antonyms: strings,
     collocations: strings,
@@ -352,6 +353,8 @@ export async function adminWrite(
   switch (section) {
     case "courses": {
       const data = courseSchema.parse(raw);
+      if (!(learningLanguages[data.language].levels as readonly string[]).includes(data.level))
+        throw new ApiError("Trình độ không thuộc ngôn ngữ đã chọn.");
       return id
         ? db.course.update({ where: { id }, data })
         : db.course.create({ data });
@@ -428,6 +431,13 @@ export async function adminWrite(
           "Nội dung không tồn tại, khác ngôn ngữ khóa học, trùng lặp hoặc thiếu câu hỏi.",
         );
       return db.$transaction(async (tx) => {
+        // Serialize saves within a course, including simultaneous publication.
+        await tx.$queryRaw`SELECT "id" FROM "Course" WHERE "id" = ${data.courseId} FOR UPDATE`;
+        if (data.published) {
+          const siblings = await tx.lesson.findMany({ where: { courseId: data.courseId, published: true, ...(id ? { id: { not: id } } : {}) } });
+          const duplicate = siblings.find((lesson) => lessonContentKey(lesson) === lessonContentKey(data));
+          if (duplicate) throw new ApiError(`Nội dung trùng với bài “${duplicate.title}”. Hãy bổ sung nội dung mới hoặc lưu bản nháp.`, 409);
+        }
         const lesson = id
           ? await tx.lesson.update({ where: { id }, data })
           : await tx.lesson.create({ data });

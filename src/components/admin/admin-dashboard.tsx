@@ -37,6 +37,7 @@ import { Pagination } from "@/components/ui/pagination";
 import type { PaginatedResponse } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { adminDateTime, UserActivityDialog } from "@/components/admin/user-activity";
+import { learningLanguages, learningLanguage } from "@/lib/languages";
 type Row = Record<string, unknown>;
 function AdminUserIdentity({ user }: { user: Row }) {
   const name = typeof user.name === "string" ? user.name.trim() : "";
@@ -811,11 +812,11 @@ export function AdminDashboard({
                           id={`cms-${key}`}
                           value={String(value)}
                           onChange={(e) =>
-                            setForm({ ...form, [key]: e.target.value, ...(key === "language" && "level" in form ? { level: e.target.value === "zh" ? "Nhập môn" : "A1" } : {}) })
+                            setForm({ ...form, [key]: e.target.value, ...(key === "language" && "level" in form ? { level: learningLanguages[learningLanguage(e.target.value)].levels[0] } : {}) })
                           }
                         >
-                          {(key === "language" ? ["en", "zh"] : key === "level"
-                            ? ["A1", "A2", "B1", "B2", "C1", "C2", "Nhập môn", "Cơ bản", "Trung cấp", "Nâng cao"]
+                          {(key === "language" ? Object.keys(learningLanguages) : key === "level"
+                            ? [...learningLanguages[learningLanguage(String(form.language || "en"))].levels]
                             : key === "role"
                               ? ["USER", "PREMIUM"]
                               : key === "skill"

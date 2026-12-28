@@ -27,7 +27,7 @@ import { LoadingSkeleton, ErrorState } from "@/components/ui/states";
 import { formatNumber } from "@/lib/utils";
 import type { DashboardData } from "@/services/dashboard";
 import { useLearningLanguage } from "@/components/learning/language-switcher";
-import { learningLanguages } from "@/lib/languages";
+import { learningLanguages, learningLevel } from "@/lib/languages";
 export function PageHeading({
   title,
   description,
@@ -236,7 +236,7 @@ export function Dashboard() {
               </div>
               <div className="continue-art" aria-hidden="true">
                 <MessageCircle />
-                <span className="hello-label">{language === "zh" ? "你好!" : "Hello!"}</span>
+                <span className="hello-label">{learningLanguages[language].greeting}</span>
                 <span className="sound-label">
                   <AudioLines size={35} />
                 </span>
@@ -321,7 +321,7 @@ export function Dashboard() {
                   </div>
                   <div className="recommended-body">
                     <Badge>
-                      {language === "zh" ? "Nhập môn" : user.profile?.level || "A1"} · {type}
+                      {learningLevel(language, user.profile?.level)} · {type}
                     </Badge>
                     <h3>{title}</h3>
                     <div>

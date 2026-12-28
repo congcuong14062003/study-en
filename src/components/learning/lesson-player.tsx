@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -36,7 +37,14 @@ import { hasListeningGap, ListeningCloze, MiniWriting, ReadingQuestion, Sentence
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { FavoriteButton } from "./favorite-button";
 import type { LessonData } from "@/services/content";
+function ReviewedMaterial({ previous, children }: { previous?: string | null; children: React.ReactNode }) {
+  return previous ? <details className="reviewed-material">
+    <summary>Ôn lại nội dung đã học · {previous}</summary>
+    {children}
+  </details> : <>{children}</>;
+}
 export function LessonPlayer({ id }: { id: string }) {
+  const router = useRouter();
   const { data, loading, error, refresh } = useData<LessonData>(
     `/lessons/${id}`,
   );
@@ -140,9 +148,15 @@ export function LessonPlayer({ id }: { id: string }) {
     { label: "Đọc & viết", icon: BookOpen },
     { label: "Thử thách", icon: PenLine },
   ];
-  const nextLesson = data.lesson.course.lessons.find(
-    (l) => l.order > data.lesson.order,
-  );
+  async function continueRoadmap() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await api<{ href: string }>("/roadmap/start", { method: "POST", body: "{}" });
+      router.push(result.href);
+    } catch (reason) { toast.error((reason as Error).message); }
+    finally { setBusy(false); }
+  }
   const sentence =
     data.grammar?.examples[0] ||
     data.words[0]?.example ||
@@ -229,6 +243,7 @@ export function LessonPlayer({ id }: { id: string }) {
               <ListeningCloze word={listenWord} onComplete={() => setActivityDone((current) => ({ ...current, 2: true }))} />
             )}
             {data.listening ? (
+              <ReviewedMaterial previous={data.reviewedMaterial.listening}>
               <Card className="section-card lesson-skill-card">
                 <div className="skill-tip">
                   <Headphones size={18} />
@@ -245,6 +260,7 @@ export function LessonPlayer({ id }: { id: string }) {
                 />
                 {data.listening.pinyin && <p className="pinyin-support" lang="zh-Latn">Pinyin: {data.listening.pinyin}</p>}
               </Card>
+              </ReviewedMaterial>
             ) : (
               <Card className="activity-card activity-empty">
                 <Headphones size={35} />
@@ -263,10 +279,10 @@ export function LessonPlayer({ id }: { id: string }) {
         {step === 4 && (
           <div className="content-narrow">
             {data.reading && (
-              <>
+              <ReviewedMaterial previous={data.reviewedMaterial.reading}>
                 <h2 className="mb-4">{data.reading.title}</h2>
                 <ReadingContent article={data.reading} />
-              </>
+              </ReviewedMaterial>
             )}
             {readingQuestion && (
               <ReadingQuestion lessonId={id} question={readingQuestion} onComplete={() => setActivityDone((current) => ({ ...current, 4: true }))} />
@@ -326,11 +342,9 @@ export function LessonPlayer({ id }: { id: string }) {
               <ArrowRight size={16} />
             </Button>
           </div>
-        ) : finished && nextLesson ? (
-          <Button asChild>
-            <Link href={`/lessons/${nextLesson.id}`}>
-              Bài học tiếp theo <ArrowRight size={16} />
-            </Link>
+        ) : finished ? (
+          <Button disabled={busy} onClick={() => void continueRoadmap()}>
+            {busy ? <Loader2 className="spin" size={16} /> : <>Tiếp tục hành trình <ArrowRight size={16} /></>}
           </Button>
         ) : (
           <Button variant="secondary" asChild>

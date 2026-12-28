@@ -23,6 +23,7 @@ import { AudioPlayer } from "@/components/learning/audio-player";
 import { InteractiveReadingText } from "@/components/learning/interactive-reading-text";
 import type { GlossaryEntry } from "@/lib/reading-glossary";
 import type { PublicQuiz } from "@/services/content";
+import { ROADMAP_CHECKPOINT_KIND } from "@/lib/roadmap-checkpoint";
 export type QuizResult = {
   score: number;
   total: number;
@@ -47,7 +48,7 @@ export function QuizPage({
   quizId?: string;
 }) {
   const { data, loading, error, refresh } = useData<PublicQuiz>(
-    `/quiz/${quizId}`,
+    `/quiz/${encodeURIComponent(quizId)}`,
   );
   if (loading) return <LoadingSkeleton />;
   if (error || !data)
@@ -77,10 +78,12 @@ export function QuizPlayer({
   quiz,
   onComplete,
   returnHref = "/dashboard",
+  onReturn,
 }: {
   quiz: PublicQuiz;
   onComplete?: (result: QuizResult) => void;
   returnHref?: string;
+  onReturn?: () => void;
 }) {
   const [index, setIndex] = useState(0),
     [answers, setAnswers] = useState<Record<string, number>>({}),
@@ -146,6 +149,7 @@ export function QuizPlayer({
           <h1>
             {quiz.kind === "placement"
               ? `Trình độ ước tính: ${result.level}`
+              : quiz.kind === ROADMAP_CHECKPOINT_KIND ? result.passed ? "Học vượt thành công!" : "Chưa đủ điểm để học vượt"
               : result.passed
                 ? "Bạn đã làm rất tốt!"
                 : "Cùng củng cố thêm nhé."}
@@ -171,12 +175,12 @@ export function QuizPlayer({
             </>
           )}
           <div className="flex-row">
-            <Button asChild>
+            {onReturn ? <Button onClick={onReturn}>Về bản đồ học <ArrowRight size={16} /></Button> : <Button asChild>
               <Link href={returnHref}>
                 {returnHref === "/study-plan" ? "Về bản đồ học" : "Về dashboard"} <ArrowRight size={16} />
               </Link>
-            </Button>
-            {quiz.kind !== "placement" && (
+            </Button>}
+            {quiz.kind !== "placement" && !(quiz.kind === ROADMAP_CHECKPOINT_KIND && result.passed) && (
               <Button
                 variant="outline"
                 onClick={() => {

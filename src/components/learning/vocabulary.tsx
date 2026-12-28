@@ -38,7 +38,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { VocabularyExampleTranslation } from "./vocabulary-example-translation";
 import { VocabularyExampleAudio } from "./vocabulary-example-audio";
 import { useLearningLanguage } from "./language-switcher";
-import { learningLanguages } from "@/lib/languages";
+import { learningLanguages, learningLanguage } from "@/lib/languages";
 import { ChineseTextTools } from "./chinese-text-tools";
 import { PronunciationCheck } from "./pronunciation-check";
 import { VocabularySpellingCheck } from "./vocabulary-spelling-check";
@@ -193,7 +193,7 @@ export function VocabularyCard({
       )}
       <div className="word-example">
         <div className="word-example-header">
-          <span className="word-example-label">Câu ví dụ {word.language === "zh" ? "tiếng Trung" : "tiếng Anh"}</span>
+          <span className="word-example-label">Câu ví dụ {learningLanguages[learningLanguage(word.language)].name.toLowerCase()}</span>
           <Button
             type="button"
             variant="ghost"
@@ -350,7 +350,7 @@ export function VocabularyPage() {
           onChange={(e) => {
             setQ(e.target.value);
           }}
-          placeholder={language === "zh" ? "Tìm chữ Hán, Pinyin hoặc nghĩa tiếng Việt…" : "Tìm từ tiếng Anh hoặc nghĩa tiếng Việt…"}
+          placeholder={language === "zh" ? "Tìm chữ Hán, Pinyin hoặc nghĩa tiếng Việt…" : `Tìm từ ${learningLanguages[language].name.toLowerCase()} hoặc nghĩa tiếng Việt…`}
           aria-label="Tìm từ vựng"
         />
         <select
@@ -491,7 +491,7 @@ export function Flashcards() {
         </span>
         <h2>Không có từ nào đến hạn ôn</h2>
         <p>
-          {language === "zh" ? "Thêm bộ từ tiếng Trung nhập môn có Pinyin, hoặc tự chọn từ trong thư viện." : "Thêm tối đa 30 từ A1–A2 chưa học, hoặc tự chọn từ trong thư viện."}
+          {language === "zh" ? "Thêm bộ từ tiếng Trung nhập môn có Pinyin, hoặc tự chọn từ trong thư viện." : `Thêm tối đa 30 từ ${learningLanguages[language].levels.slice(0, 2).join("–")} chưa học, hoặc tự chọn từ trong thư viện.`}
         </p>
         <div className="flex-row justify-center">
           <Button onClick={addStarterPack} disabled={busy}>

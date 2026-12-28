@@ -38,7 +38,7 @@ export async function dashboardData(userId: string, language = "en") {
       orderBy: { date: "asc" },
     }),
     db.courseEnrollment.findMany({
-      where: { userId, course: { language } },
+      where: { userId, course: { language, published: true } },
       include: {
         course: {
           include: {
@@ -52,7 +52,7 @@ export async function dashboardData(userId: string, language = "en") {
       },
     }),
     db.lessonProgress.findMany({
-      where: { userId, lesson: { course: { language } } },
+      where: { userId, lesson: { published: true, course: { language, published: true } } },
       include: { lesson: { include: { course: true } } },
       orderBy: { updatedAt: "desc" },
     }),

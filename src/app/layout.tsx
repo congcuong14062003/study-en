@@ -10,6 +10,7 @@ import "@fontsource/plus-jakarta-sans/latin-600.css";
 import "@fontsource/plus-jakarta-sans/latin-700.css";
 import "@fontsource/plus-jakarta-sans/latin-800.css";
 import "./globals.css";
+import "./learning-journey.css";
 import { Providers } from "@/components/providers";
 import { Analytics } from "@vercel/analytics/next";
 export const metadata: Metadata = {

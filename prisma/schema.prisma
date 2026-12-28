@@ -142,6 +142,7 @@ model Course {
   updatedAt DateTime @updatedAt
   lessons Lesson[]
   enrollments CourseEnrollment[]
+  @@index([language,published,level,createdAt])
 }
 model CourseEnrollment {
   id String @id @default(cuid())
@@ -151,6 +152,7 @@ model CourseEnrollment {
   user User @relation(fields:[userId], references:[id], onDelete:Cascade)
   course Course @relation(fields:[courseId], references:[id], onDelete:Cascade)
   @@unique([userId,courseId])
+  @@index([userId,createdAt])
 }
 model Lesson {
   id String @id @default(cuid())
@@ -168,6 +170,7 @@ model Lesson {
   progress LessonProgress[]
   quizzes Quiz[]
   @@unique([courseId,order])
+  @@index([courseId,published,order])
 }
 model LessonProgress {
   id String @id @default(cuid())
@@ -180,6 +183,7 @@ model LessonProgress {
   user User @relation(fields:[userId], references:[id], onDelete:Cascade)
   lesson Lesson @relation(fields:[lessonId], references:[id], onDelete:Cascade)
   @@unique([userId,lessonId])
+  @@index([userId,completed])
 }
 model Vocabulary {
   id String @id @default(cuid())

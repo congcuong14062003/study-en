@@ -43,6 +43,8 @@ import type { PaginatedResponse } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLearningLanguage } from "@/components/learning/language-switcher";
 import { learningLanguages } from "@/lib/languages";
+import { LanguageHub } from "./language-hub";
+import { LearningRoadmap } from "./learning-roadmap";
 export type CourseRecord = {
   id: string;
   language: string;
@@ -59,6 +61,8 @@ export type CourseRecord = {
   premium: boolean;
   thumbnail?: string | null;
   enrolled?: boolean;
+  lessonCount?: number;
+  completedLessonCount?: number;
   lessons: {
     id: string;
     title: string;
@@ -84,22 +88,30 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
     (_, index) => course.lessons.slice(index * 6, index * 6 + 6),
   );
   const activeIndex = course.lessons.findIndex((lesson) => !lesson.progress?.completed);
+  const completedCount = course.lessons.filter((l) => l.progress?.completed).length;
+  const currentUnit = activeIndex < 0 ? units.length - 1 : Math.floor(activeIndex / 6);
   return (
     <div className="course-path">
+      <div className="journey-progress">
+        <span className="journey-trophy"><Trophy size={26} /></span>
+        <div><strong>{completedCount === course.lessons.length && completedCount > 0 ? "Bạn đã chinh phục khóa học!" : "Mỗi bài học là một bước tiến"}</strong>
+          <p>{completedCount}/{course.lessons.length} bài hoàn thành · {units.length} chặng học</p>
+          <progress max={Math.max(1, course.lessons.length)} value={completedCount} aria-label="Tiến độ khóa học" /></div>
+      </div>
       {units.map((lessons, unitIndex) => (
-        <section className="path-unit" key={unitIndex}>
-          <div className="path-unit-heading">
+        <details className="path-unit journey-unit" key={`${course.id}-${unitIndex}`} open={unitIndex === currentUnit}>
+          <summary className="path-unit-heading">
             <div>
               <span>CHẶNG {unitIndex + 1}</span>
-              <h2>{unitIndex === 0 ? "Bắt đầu hành trình" : "Tiếp tục chinh phục"}</h2>
-              <p>{lessons.length} bài ngắn · Xếp câu · Nghe · Đọc · Luyện tập</p>
+              <h2>{lessons[0].title}</h2>
+              <p>{lessons.length} bài học · {unitIndex === currentUnit ? "Chặng hiện tại" : "Mở để xem các bài học"}</p>
             </div>
             <Badge className="green">
               <Trophy size={12} />{" "}
               {lessons.filter((lesson) => lesson.progress?.completed).length}/
               {lessons.length}
             </Badge>
-          </div>
+          </summary>
           <div className="path-track">
             {lessons.map((lesson, localIndex) => {
               const globalIndex = unitIndex * 6 + localIndex;
@@ -109,7 +121,7 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
               const NodeIcon = icons[localIndex % icons.length];
               const node = (
                 <>
-                  {active && <span className="path-start">BẮT ĐẦU</span>}
+                  {active && <span className="path-start">{lesson.progress?.step ? "HỌC TIẾP" : "BẮT ĐẦU"}</span>}
                   <span className="path-node-icon">
                     {completed ? (
                       <Check size={24} />
@@ -157,12 +169,14 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
               <p>Hoàn thành {lessons.length} bài để chinh phục cột mốc này.</p>
             </div>
           </div>
-        </section>
+        </details>
       ))}
     </div>
   );
 }
 export function CourseCard({ course }: { course: CourseRecord }) {
+  const total = course.lessonCount ?? course.lessons.length;
+  const completed = course.completedLessonCount ?? course.lessons.filter((l) => l.progress?.completed).length;
   const icons = {
     briefcase: BriefcaseBusiness,
     messages: MessageCircle,
@@ -203,7 +217,7 @@ export function CourseCard({ course }: { course: CourseRecord }) {
       <div className="course-card-body">
         <div className="course-meta">
           <span>
-            {course.lessons.length} bài học · {course.duration}
+            {total} bài học · {course.duration}
           </span>
           <span className="flex-row">
             <Star size={11} /> {course.rating}
@@ -211,14 +225,28 @@ export function CourseCard({ course }: { course: CourseRecord }) {
         </div>
         <h3>{course.title}</h3>
         <p>{course.description.slice(0, 112)}…</p>
+        {course.enrolled && <div className="course-card-progress"><span>{completed}/{total} bài hoàn thành</span>
+          <progress max={Math.max(1, total)} value={completed} aria-label={`Tiến độ ${course.title}`} /></div>}
         <span className="text-link">
-          Khám phá khóa học <ArrowRight size={15} />
+          {course.enrolled ? completed === total ? "Ôn lại kiến thức" : "Tiếp tục hành trình" : "Khám phá khóa học"} <ArrowRight size={15} />
         </span>
       </div>
     </Link>
   );
 }
 export function Courses({ id, userId }: { id?: string; userId?: string }) {
+  const language = useLearningLanguage();
+  const [view, setView] = useState<"roadmap" | "catalog">("roadmap");
+  if (id || (language !== "en" && language !== "zh")) return <CourseCatalog id={id} userId={userId} />;
+  return <>
+    <div className="journey-view-tabs" role="group" aria-label="Cách xem khóa học">
+      <button type="button" aria-pressed={view === "roadmap"} onClick={() => setView("roadmap")}><Flag size={16} /> Lộ trình liên tục</button>
+      <button type="button" aria-pressed={view === "catalog"} onClick={() => setView("catalog")}><BookOpen size={16} /> Thư viện khóa học</button>
+    </div>
+    {view === "roadmap" ? <LearningRoadmap signedIn={Boolean(userId)} withLanguages /> : <CourseCatalog userId={userId} />}
+  </>;
+}
+function CourseCatalog({ id, userId }: { id?: string; userId?: string }) {
   const language = useLearningLanguage();
   const [q, setQ] = useState(""),
     [level, setLevel] = useState("all"),
@@ -338,10 +366,7 @@ export function Courses({ id, userId }: { id?: string; userId?: string }) {
               </Button>
               <hr className="divider" />
               <ul className="list-clean">
-                <li>
-                  <CheckCircle2 size={16} />
-                  Mỗi chặng gồm 6 bài tương tác
-                </li>
+                <li><CheckCircle2 size={16} />Bài học theo chủ đề, chia chặng vừa sức</li>
                 <li>
                   <CheckCircle2 size={16} />
                   Kéo thả từ và sắp xếp câu
@@ -371,23 +396,29 @@ export function Courses({ id, userId }: { id?: string; userId?: string }) {
   return (
     <>
       <PageHeading
-        title="Bước tiếp theo của bạn"
-        description="Khám phá những khóa học được xây dựng cho hành trình của riêng bạn."
+        title="Hôm nay, bạn muốn khám phá điều gì?"
+        description="Chọn ngôn ngữ, tìm chủ đề yêu thích và bắt đầu hành trình của riêng bạn."
       >
         <Badge>
           <BookOpen size={12} /> {data.pagination.total} khóa học ·{" "}
           {data.facets.lessonCount} bài học
         </Badge>
       </PageHeading>
-      <div className="course-banner">
+      <LanguageHub signedIn={Boolean(userId)} />
+      <div className="course-banner learning-journey-banner">
         <div>
-          <span className="eyebrow">SMALL STEPS. REAL PROGRESS.</span>
+          <span className="eyebrow">{learningLanguages[language].native} · HÀNH TRÌNH CỦA BẠN</span>
           <h2>
-            {language === "zh" ? <>Chinh phục tiếng Trung<br />theo từng cấp độ HSK.</> : <>Mở cánh cửa mới<br />với tiếng Anh.</>}
+            {language === "zh" ? <>Chinh phục tiếng Trung<br />theo từng cấp độ HSK.</> : <>Mở cánh cửa mới<br />với {learningLanguages[language].name.toLowerCase()}.</>}
           </h2>
-          <p>{language === "zh" ? "Học từ vựng, nghe và đọc câu ví dụ theo trình độ của bạn." : "Từ lời chào đầu tiên đến một cuộc họp tự tin."}</p>
+          <p>{learningLanguages[language].description}</p>
         </div>
         <GraduationCap size={95} strokeWidth={1} />
+      </div>
+      <div className="course-levels" aria-label="Chọn cấp độ">
+        {["all", ...learningLanguages[language].levels].map((value) => <button type="button" key={value}
+          aria-pressed={level === value} className={level === value ? "active" : ""}
+          onClick={() => { setLevel(value); setPage(1); }}>{value === "all" ? "Tất cả cấp độ" : value}</button>)}
       </div>
       <div className="toolbar">
         <input
@@ -426,6 +457,8 @@ export function Courses({ id, userId }: { id?: string; userId?: string }) {
           ))}
         </select>
       </div>
+      <div aria-busy={loading} className={loading ? "course-results updating" : "course-results"}>
+      {loading && <p role="status" className="field-help">Đang tìm hành trình phù hợp…</p>}
       {courses.length ? (
         <>
           <MotionGrid className="course-grid">
@@ -452,9 +485,10 @@ export function Courses({ id, userId }: { id?: string; userId?: string }) {
       ) : (
         <EmptyState
           title="Chưa có khóa học phù hợp"
-          description="Thử một từ khóa hoặc trình độ khác nhé."
+          description={data.facets.categories.length ? "Thử một từ khóa hoặc trình độ khác nhé." : `Khóa học ${learningLanguages[language].name.toLowerCase()} đang được bổ sung. Bạn có thể chọn ngôn ngữ khác hoặc luyện giao tiếp cùng AI Tutor.`}
         />
       )}
+      </div>
     </>
   );
 }

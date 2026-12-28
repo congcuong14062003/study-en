@@ -28,6 +28,7 @@ export function SpeechAssessment({
 }) {
   const [open, setOpen] = useState(false);
   const reference = text.trim();
+  if (!["en-US", "zh-CN"].includes(locale)) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>

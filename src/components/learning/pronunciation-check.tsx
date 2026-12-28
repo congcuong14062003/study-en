@@ -14,7 +14,7 @@ export function PronunciationCheck({ text, language, example = false }: { text: 
   const [open, setOpen] = useState(false);
   const label = example ? "Kiểm tra phát âm câu ví dụ" : "Kiểm tra phát âm từ";
   if (!text.trim()) return null;
-  const locale = language === "zh" ? "zh-CN" : language === "en" ? "en-US" : speechLanguage(text);
+  const locale = speechLanguage(text, language);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>

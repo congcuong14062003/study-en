@@ -8,7 +8,7 @@ import { coreLexicon } from "./core-lexicon";
 import { expandedGrammar } from "./grammar-expansion";
 import { topicVocabulary } from "./topic-vocabulary";
 import { immersiveListening, immersiveReading } from "./immersive-content";
-import { buildLearningPathLessons } from "./path-content";
+import { legacyLearningPathLessons } from "./path-content";
 import { c2Courses, c2Grammar, c2Lessons, c2Listening, c2Questions, c2Reading, c2Vocabulary } from "./c2-content";
 import { examPapers } from "./exam-content";
 import { seedChinese } from "./chinese-content";
@@ -25,7 +25,18 @@ async function main() {
     }
     const courses = [...content.courses, ...extraCourses, ...c2Courses];
     const baseLessons = [...content.lessons, ...extraLessons, ...c2Lessons];
-    const lessons = [...baseLessons, ...buildLearningPathLessons(courses, baseLessons)];
+    const lessons = baseLessons;
+    // Retire only unchanged auto-generated padding. Preserve IDs, quizzes, attempts
+    // and learner progress; admin-authored replacements are left published.
+    for (const legacy of legacyLearningPathLessons(courses, baseLessons)) {
+        await db.lesson.updateMany({
+            where: { id: legacy.id, title: legacy.title, description: legacy.description,
+                courseId: legacy.courseId, order: legacy.order,
+                vocabularyIds: { equals: legacy.vocabularyIds }, questionIds: { equals: legacy.questionIds },
+                grammarId: legacy.grammarId, listeningId: legacy.listeningId, readingId: legacy.readingId },
+            data: { published: false },
+        });
+    }
     const vocabularyImages: Record<string, string> = {
         v01: "/vocabulary/greeting.png",
         v02: "/vocabulary/neighbor.png",

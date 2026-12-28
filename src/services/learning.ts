@@ -3,6 +3,9 @@ import { db } from "@/lib/db";
 import { ApiError } from "@/lib/security";
 import { scheduleReview, type ReviewRating } from "./spaced-repetition";
 import { requireCourseAccess } from "./course-access";
+import { learningLanguage, learningLanguages } from "@/lib/languages";
+import { passedRoadmapCheckpoint, ROADMAP_CHECKPOINT_KIND } from "@/lib/roadmap-checkpoint";
+import { requireCheckpointTarget } from "./roadmap-checkpoint-access";
 export function studyDate(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Ho_Chi_Minh",
@@ -208,7 +211,7 @@ const STARTER_FLASHCARD_COUNT = 30;
 export async function addStarterFlashcards(userId: string, language = "en") {
   return db.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    const levels = language === "zh" ? ["Nhập môn", "Cơ bản"] : ["A1", "A2"];
+    const levels = language === "zh" ? ["Nhập môn", "Cơ bản"] : learningLanguages[learningLanguage(language)].levels.slice(0, 2);
     const candidates = await Promise.all(levels.map((level) => tx.vocabulary.findMany({
       where: {
         language,
@@ -254,6 +257,7 @@ export async function submitQuiz(
         include: { lesson: { include: { course: true } } },
       });
       if (!quiz) throw new ApiError("Bài kiểm tra không tồn tại.", 404);
+      if (quiz.kind === ROADMAP_CHECKPOINT_KIND) await requireCheckpointTarget(userId, quiz, tx);
       if (
         quiz.lesson &&
         (!quiz.lesson.published || !quiz.lesson.course.published)
@@ -314,6 +318,7 @@ export async function submitQuiz(
         where: { userId, quizId },
       });
       let xp = previous ? 0 : score === total ? 30 : 20;
+      if (quiz.kind === ROADMAP_CHECKPOINT_KIND) xp = 0;
       if (quiz.lesson && percent < 60) xp = 0;
       const attempt = await tx.quizAttempt.create({
         data: {
@@ -396,8 +401,8 @@ export async function submitQuiz(
         xp,
         results,
         skillScores,
-        level: quiz.language === "zh" ? "Nhập môn" : cefrForScore(percent),
-        passed: percent >= 60,
+        level: quiz.language === "en" ? cefrForScore(percent) : learningLanguages[learningLanguage(quiz.language)].levels[0],
+        passed: quiz.kind === ROADMAP_CHECKPOINT_KIND ? passedRoadmapCheckpoint(score, total) : percent >= 60,
       };
     },
     { timeout: 15000 },

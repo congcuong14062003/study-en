@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { studyDate } from "./learning";
+import { learningLanguage, learningLanguages } from "@/lib/languages";
 export async function ensureDailyReminder(userId: string) {
   const [profile, progress] = await Promise.all([
     db.profile.findUnique({ where: { userId } }),
@@ -21,7 +22,7 @@ export async function ensureDailyReminder(userId: string) {
       id: `reminder-${userId}-${date}`,
       userId,
       type: "reminder",
-      title: `Đến giờ dành một chút thời gian cho ${profile.targetLanguage === "zh" ? "tiếng Trung" : "tiếng Anh"}`,
+      title: `Đến giờ dành một chút thời gian cho ${learningLanguages[learningLanguage(profile.targetLanguage)].name.toLowerCase()}`,
       body: `Mục tiêu của bạn là ${profile.dailyMinutes} phút. Bắt đầu một bài ngắn để giữ nhịp học nhé!`,
       href: "/dashboard",
     },

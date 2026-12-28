@@ -30,7 +30,7 @@ import {
   LearningLanguageProvider,
   LanguageSwitcher,
 } from "@/components/learning/language-switcher";
-import { learningLanguage, learningLanguages } from "@/lib/languages";
+import { learningLanguage, learningLanguages, learningLevel } from "@/lib/languages";
 import {
   mainLinks,
   learningLinks,
@@ -72,10 +72,9 @@ export function AppShell({
   const language = learningLanguage(user?.targetLanguage);
   const title = workspacePageTitle(pathname);
   const activeTab = mobileTabForPath(pathname);
-  const visibleLearningLinks =
-    language === "zh"
-      ? learningLinks.filter((link) => link.href !== "/exams")
-      : learningLinks;
+  const visibleLearningLinks = learningLinks
+    .filter((link) => (link.href !== "/exams" || language === "en") && (link.href !== "/pronunciation" || language === "en" || language === "zh"))
+    .map((link) => link.href === "/pronunciation" && language === "zh" ? { ...link, label: "Pinyin & thanh điệu" } : link);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "k") {
@@ -119,7 +118,7 @@ export function AppShell({
     </nav>
   );
   const accountLabel = user
-    ? (language === "zh" ? "Nhập môn" : user.profile?.level || "A1") +
+    ? learningLevel(language, user.profile?.level) +
       " · Tài khoản " +
       (user.premiumActive
         ? "Premium"

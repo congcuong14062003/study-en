@@ -8,6 +8,7 @@ import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { LearningRecommendation } from "@/services/ai";
 import { useLearningLanguage } from "@/components/learning/language-switcher";
+import { learningLanguages } from "@/lib/languages";
 type AIStatus = {
   configured: boolean;
   plan: "FREE" | "PREMIUM";
@@ -109,7 +110,7 @@ export function AIRecommendation({
       <p>
         {fallback
           ? `Kết quả gần nhất cho thấy ${fallback[0]} đang ở ${fallback[1]}%. Hãy dành thêm một buổi luyện tập cho kỹ năng này.`
-          : language === "zh" ? "Hoàn thành một bài tiếng Trung hoặc bộ luyện tập để có dữ liệu gợi ý phù hợp." : "Hoàn thành bài kiểm tra đầu vào để có thêm dữ liệu cá nhân hóa."}
+          : language !== "en" ? `Hoàn thành một bài ${learningLanguages[language].name.toLowerCase()} hoặc bộ luyện tập để có dữ liệu gợi ý phù hợp.` : "Hoàn thành bài kiểm tra đầu vào để có thêm dữ liệu cá nhân hóa."}
       </p>
       {status?.configured ? (
         <>
@@ -138,10 +139,10 @@ export function AIRecommendation({
                         ? fallback[0]
                         : "vocabulary") as keyof typeof skillRoutes
                     ]
-                  : language === "zh" ? "/quiz?type=vocabulary" : "/placement-test"
+                  : language !== "en" ? "/courses" : "/placement-test"
               }
             >
-              {fallback ? "Luyện tập kỹ năng này" : language === "zh" ? "Luyện tiếng Trung" : "Kiểm tra trình độ"}
+              {fallback ? "Luyện tập kỹ năng này" : language !== "en" ? `Học ${learningLanguages[language].name.toLowerCase()}` : "Kiểm tra trình độ"}
               <ArrowRight size={16} />
             </Link>
           </Button>

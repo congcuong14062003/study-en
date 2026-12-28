@@ -199,7 +199,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
     <>
       <PageHeading
         title={voiceMode ? "Nói chuyện theo tình huống" : "Một cuộc trò chuyện. Thêm tự tin."}
-        description={`Luyện giao tiếp theo tình huống cùng giáo viên ${language === "zh" ? "tiếng Trung" : "tiếng Anh"} AI.`}
+        description={`Luyện giao tiếp theo tình huống cùng giáo viên ${learningLanguages[language].name.toLowerCase()} AI.`}
       >
         <Badge>
           <Sparkles size={12} /> AI Tutor
@@ -319,13 +319,13 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
                 <span className="icon-box purple">
                   <Coffee size={33} />
                 </span>
-                <h2>{language === "zh" ? "我们一起练习中文吧！" : `Let’s talk about ${scenario.toLowerCase()}.`}</h2>
+                <h2>{language === "en" ? `Let’s talk about ${scenario.toLowerCase()}.` : learningLanguages[language].greeting}</h2>
                 <p>
                   Hãy bắt đầu bằng một lời chào. AI sẽ điều chỉnh câu trả lời
-                  {language === "zh" ? "bằng chữ Hán giản thể, kèm Pinyin và giải thích tiếng Việt." : "theo trình độ CEFR của bạn."}
+                  {language === "zh" ? " bằng chữ Hán giản thể, kèm Pinyin và giải thích tiếng Việt." : ` bằng ${learningLanguages[language].name.toLowerCase()}, phù hợp với trình độ của bạn.`}
                 </p>
                 <div className="starter-prompts">
-                  {(language === "zh" ? ["你好！我们可以练习中文吗？", "请帮我介绍自己。", "我想学习日常对话。"] : [
+                  {(language === "zh" ? ["你好！我们可以练习中文吗？", "请帮我介绍自己。", "我想学习日常对话。"] : language !== "en" ? [learningLanguages[language].greeting, `Hãy giúp tôi giới thiệu bản thân bằng ${learningLanguages[language].name.toLowerCase()}.`, "Tôi muốn luyện một đoạn hội thoại hằng ngày."] : [
                     "Hi! Can we practice a conversation?",
                     "Could you help me introduce myself?",
                     "I go to school yesterday. Is that correct?",
@@ -393,7 +393,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
               onChange={(event) => setMessage(event.target.value)}
               placeholder={
                 status?.configured
-                  ? language === "zh" ? "Nhập tiếng Trung hoặc dùng micro…" : "Type your message in English…"
+                  ? `Nhập ${learningLanguages[language].name.toLowerCase()} hoặc dùng micro…`
                   : "Cấu hình Groq API key để bắt đầu…"
               }
               aria-label="Tin nhắn gửi AI Tutor"

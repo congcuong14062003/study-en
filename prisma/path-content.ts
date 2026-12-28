@@ -11,8 +11,8 @@ type LessonSeed = {
   questionIds: string[];
 };
 
-/** Complete every course path to six short lessons without duplicating database ids. */
-export function buildLearningPathLessons(courses: Array<{ id: string; title: string }>, lessons: LessonSeed[]) {
+/** IDs formerly used by automatic padding. Kept only to retire legacy seed content safely. */
+export function legacyLearningPathLessons(courses: Array<{ id: string; title: string }>, lessons: LessonSeed[]) {
   return courses.flatMap(course => {
     const current = lessons.filter(lesson => lesson.courseId === course.id).sort((a, b) => a.order - b.order);
     if (!current.length || current.length >= 6) return [];
@@ -40,5 +40,10 @@ export function buildLearningPathLessons(courses: Array<{ id: string; title: str
       };
     });
   });
+}
+
+/** A course contains authored lessons only; its length is never padded by recycling content. */
+export function buildLearningPathLessons(_courses: Array<{ id: string; title: string }>, _lessons: LessonSeed[]): LessonSeed[] {
+  return [];
 }
 

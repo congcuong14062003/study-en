@@ -8303,3 +8303,73 @@ details.payment-warning > summary { cursor: pointer; font-weight: 650; }
   .right-column { grid-template-columns: minmax(0, 1fr); }
   .right-column .challenge-panel, .right-column .review-panel { grid-column: auto; }
 }
+
+/* Language journeys */
+.reviewed-material { margin: 16px 0; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.reviewed-material summary { cursor: pointer; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.reviewed-material[open] summary { margin-bottom: 16px; }
+.language-hub { margin-bottom: 28px; }
+.language-hub-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.language-hub-heading > span { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: var(--primary); }
+.language-hub-heading p { color: var(--muted); font-size: 13px; }
+.language-hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; }
+.language-tile { --journey-accent: #3b82f6; display: flex; align-items: center; gap: 16px; padding: 22px; text-align: left; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 22px; cursor: pointer; font: inherit; transition: transform .18s ease, border-color .18s ease; }
+.language-tile.orange { --journey-accent: #ed8936; }
+.language-tile.purple { --journey-accent: #8b5cf6; }
+.language-tile.green { --journey-accent: #16a34a; }
+.language-tile.selected { border-color: var(--journey-accent); background: color-mix(in srgb, var(--journey-accent) 7%, var(--surface)); }
+.language-tile:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--journey-accent); }
+.language-tile:active:not(:disabled) { transform: translateY(2px); }
+.language-tile:focus-visible, .course-levels button:focus-visible, .journey-unit summary:focus-visible { outline: 3px solid var(--primary); outline-offset: 5px; }
+.language-tile:disabled { cursor: default; }
+.language-emblem { width: 62px; height: 66px; flex-shrink: 0; display: grid; place-items: center; font-size: 24px; font-weight: 900; border-radius: 18px; color: white; background: var(--journey-accent); box-shadow: 0 5px 0 color-mix(in srgb, var(--journey-accent) 75%, black); transform: rotate(-5deg); }
+.language-tile-copy { display: grid; gap: 5px; flex: 1; min-width: 0; }
+.language-tile-copy strong { font-size: 20px; letter-spacing: -.5px; }
+.language-tile-copy small, .language-tile-copy > span { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.language-tile-action { color: var(--journey-accent); flex-shrink: 0; }
+.language-hub > .field-help { margin-top: 12px; }
+.learning-journey-banner { border-radius: 24px; overflow: hidden; background: linear-gradient(125deg, #5138b4, #7554d9 65%, #9a7cf1); color: white; }
+.learning-journey-banner h2 { font-size: clamp(25px, 3.4vw, 40px); line-height: 1.2; letter-spacing: -1.2px; }
+.course-banner.learning-journey-banner h2 { color: #fff; }
+.learning-journey-banner p, .learning-journey-banner .eyebrow { color: #ffffffe0; }
+.learning-journey-banner > svg { flex-shrink: 0; background: #ffffff15; padding: 22px; width: 140px; height: 140px; border: 1px solid #ffffff30; border-radius: 36px; transform: rotate(10deg); }
+.course-levels { display: flex; gap: 9px; overflow-x: auto; padding: 5px 3px 15px; margin: 8px 0 12px; scrollbar-width: thin; }
+.course-levels button { flex-shrink: 0; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--surface); border-radius: 13px; padding: 11px 18px; font: inherit; font-size: 12px; font-weight: 750; color: var(--muted); cursor: pointer; }
+.course-levels button.active { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
+.course-results { transition: opacity .18s ease; }
+.course-results.updating { opacity: .65; }
+.course-card { border-radius: 22px; overflow: hidden; transition: transform .2s ease, box-shadow .2s ease; }
+.course-card:hover { transform: translateY(-5px); box-shadow: 0 14px 35px #37276b14; }
+.course-card-progress { margin: 16px 0; display: grid; gap: 7px; font-size: 11px; color: var(--muted); }
+.course-card-progress progress, .journey-progress progress { width: 100%; height: 9px; appearance: none; border: 0; border-radius: 20px; overflow: hidden; background: var(--line); }
+.course-card-progress progress::-webkit-progress-bar, .journey-progress progress::-webkit-progress-bar { background: var(--line); }
+.course-card-progress progress::-webkit-progress-value, .journey-progress progress::-webkit-progress-value { background: #58b937; border-radius: 20px; }
+.course-card-progress progress::-moz-progress-bar, .journey-progress progress::-moz-progress-bar { background: #58b937; border-radius: 20px; }
+.journey-progress { display: flex; align-items: center; gap: 18px; padding: 23px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); margin-bottom: 18px; }
+.journey-progress > div { flex: 1; min-width: 0; }
+.journey-progress strong { font-size: 16px; }
+.journey-progress p { color: var(--muted); font-size: 12px; margin: 7px 0 12px; }
+.journey-trophy { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: #ffce451f; color: #b98300; }
+.journey-unit:not([open]) { padding-bottom: 0; }
+.journey-unit > summary { cursor: pointer; list-style: none; }
+.journey-unit > summary::-webkit-details-marker { display: none; }
+.journey-unit:not([open]) > summary { margin-bottom: 0; }
+.journey-unit > summary h2 { font-size: 18px; }
+.journey-unit > summary > .badge::after { content: " +"; font-size: 16px; margin-left: 8px; }
+.journey-unit[open] > summary > .badge::after { content: " −"; }
+.journey-unit .path-node.active .path-node-icon { animation: journey-pulse 2.6s ease-in-out infinite; }
+@keyframes journey-pulse { 50% { box-shadow: 0 7px 0 color-mix(in srgb, var(--primary) 65%, black), 0 0 0 8px color-mix(in srgb, var(--primary) 12%, transparent); } }
+@media (max-width: 700px) {
+  .language-hub-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .language-tile { padding: 16px; gap: 14px; }
+  .language-emblem { width: 48px; height: 52px; border-radius: 14px; font-size: 20px; }
+  .language-tile-copy strong { font-size: 18px; }
+  .learning-journey-banner > svg { width: 85px; height: 85px; padding: 14px; border-radius: 23px; }
+  .journey-progress { padding: 17px; gap: 12px; }
+  .journey-progress strong { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .language-tile, .course-results, .course-card { transition: none; }
+  .journey-unit .path-node.active .path-node-icon { animation: none; }
+  .language-tile:hover:not(:disabled), .course-card:hover { transform: none; }
+}

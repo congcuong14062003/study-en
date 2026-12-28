@@ -12,6 +12,7 @@ export const mainLinks: WorkspaceLink[] = [
 ];
 export const learningLinks: WorkspaceLink[] = [
   { href: "/courses", label: "Khóa học", icon: BookOpen },
+  { href: "/pronunciation", label: "Phát âm", icon: Mic },
   { href: "/vocabulary", label: "Từ vựng", icon: Layers },
   { href: "/flashcards", label: "Ôn flashcard", icon: Layers },
   { href: "/dictionary", label: "Từ điển", icon: BookOpen },
@@ -62,7 +63,7 @@ export function navigationIsActive(href: string, pathname: string) {
 }
 export function mobileTabForPath(pathname: string) {
   if (["/study-plan", "/courses", "/lessons"].some((path) => navigationIsActive(path, pathname))) return "/study-plan";
-  if (["/vocabulary", "/flashcards", "/dictionary", "/grammar", "/listening", "/speaking", "/reading", "/writing", "/quiz"].some((path) => navigationIsActive(path, pathname))) return "/vocabulary";
+  if (["/vocabulary", "/flashcards", "/dictionary", "/grammar", "/listening", "/speaking", "/pronunciation", "/reading", "/writing", "/quiz"].some((path) => navigationIsActive(path, pathname))) return "/vocabulary";
   return mobileTabs.find((link) => navigationIsActive(link.href, pathname))?.href || "menu";
 }
 export function workspacePageTitle(pathname: string) {

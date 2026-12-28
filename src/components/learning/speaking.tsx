@@ -89,7 +89,7 @@ export function SpeakingRecorder({
       if (Recognition) {
         const r = new Recognition();
         recognition.current = r;
-        r.lang = speechLanguage(text);
+        r.lang = speechLanguage(text, language);
         r.continuous = true;
         r.interimResults = true;
         r.onresult = (e) => {
@@ -159,12 +159,12 @@ export function SpeakingRecorder({
         <Badge>
           <Mic size={12} /> SPEAK WITH CONFIDENCE
         </Badge>
-        <AudioButton text={text} label="Nghe câu mẫu" />
+        <AudioButton text={text} lang={speechLanguage(text, language)} label="Nghe câu mẫu" />
       </div>
       <h2 className="speaking-sentence">“{text}”</h2>
       <SpeakingPhonetics text={text} language={language} pinyin={pinyin} />
       <SpeakingTranslation text={text} saved={translation} />
-      <div className="mt-4"><SpeechAssessment text={text} locale={language === "zh" ? "zh-CN" : language === "en" ? "en-US" : speechLanguage(text)} disabled={recording || busy} /></div>
+      <div className="mt-4"><SpeechAssessment text={text} locale={speechLanguage(text, language)} disabled={recording || busy} /></div>
       <p>{tip || "Nghe câu mẫu, đọc thành tiếng và lắng nghe bản thân."}</p>
       <button
         className={`record-button ${recording ? "recording" : ""}`}

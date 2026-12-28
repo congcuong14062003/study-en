@@ -181,6 +181,18 @@ Kiểm thử: `pnpm test`, `pnpm typecheck`, `pnpm test:languages:http` (cần s
 
 `pnpm test:chinese:courses:http` kiểm tra riêng 10 khóa mới: Free đăng ký học được, đủ nội dung tham chiếu, không lộ đáp án trước khi nộp, lưu bước/tiếp tục bài và hoàn thành quiz. Cũng chỉ dùng server/DB localhost và dọn tài khoản tạm sau khi chạy.
 
+## Roadmap liên tục và bảng phát âm
+
+**Khóa học → Lộ trình liên tục** và **Lộ trình của tôi** dùng chung bản đồ bài học: tiếng Anh chia A1–C2; tiếng Trung chia nhập môn, giao tiếp cơ bản/trung cấp và các bộ luyện HSK 1–5. Chỉ bài đã xuất bản mới được tính vào tiến độ; chặng chưa có nội dung hiện trạng thái đang bổ sung. Roadmap nối các khóa theo thứ tự, lưu nguyên ID/tiến độ bài cũ, cho ôn lại bài đã xong và tự đăng ký khóa chứa bài kế tiếp. Bài Premium không chặn các bài miễn phí phía sau. Thư viện khóa học vẫn có tab riêng để khám phá độc lập.
+
+Chỉnh cấp độ, tiêu đề chặng và thứ tự ưu tiên khóa trong `src/lib/learning-roadmap.ts`. `GET /api/roadmap` trả bản đồ theo ngôn ngữ đang chọn (khách có thể xem bản tiếng Anh); `POST /api/roadmap/start` yêu cầu đăng nhập và kiểm tra lại bài đang mở ở phía server trước khi đăng ký khóa. Hoàn thành bài học rồi chọn **Tiếp tục hành trình** để chuyển qua ranh giới khóa học.
+
+**Học vượt tới đây** nằm ở đầu cấp độ/chặng chưa mở. `POST /api/roadmap/checkpoint` tạo bài kiểm tra từ 3–10 câu thuộc phần trước điểm đến, xoay vòng giữa các nhóm cấp độ/kỹ năng hiện có. Câu hỏi được sao lưu cố định để đề không đổi giữa lúc làm. Đúng ít nhất **80%** mới mở điểm đến; không tự đánh dấu các bài bỏ qua là đã hoàn thành, không cộng XP cho học vượt và không sửa trình độ đầu vào. Các bài trước đó có nhãn **Đã học vượt · Ôn lại** và vẫn học lại được. Kết quả đạt lưu trong lượt làm quiz theo tài khoản/ngôn ngữ; lần kiểm tra không đạt không thay đổi điểm tiếp tục học. Quyền Premium và trạng thái xuất bản vẫn được kiểm tra ở máy chủ. Không cần migration mới.
+
+**Phát âm** (`/pronunciation`) có 44 âm IPA theo mẫu Anh–Anh truyền thống; **Pinyin & thanh điệu** có 4 thanh chính + thanh nhẹ, 21 thanh mẫu, 36 vận mẫu và nhóm y/w. Cấu hình âm, ví dụ, khẩu hình và bài luyện nằm trong `src/lib/pronunciation-curriculum.ts`. Nút nghe đọc **từ ví dụ**, phụ thuộc giọng TTS có trên thiết bị; đây không phải bản ghi âm vị riêng lẻ. Bài luyện chia tối đa 5 câu, dùng hệ thống quiz/XP hiện có; chỉ câu trả lời đúng mới được lưu vào tiến độ theo tài khoản/ngôn ngữ. Nghe mẫu không tự đánh dấu đã học. Bài luyện được tạo từ cấu hình khi bắt đầu, không cần migration hay chạy lại seed cho bảng âm. Việc ghi âm đối chiếu là tùy chọn và không chứng nhận phát âm/âm vị/thanh điệu chuẩn.
+
+Chạy `pnpm test:roadmap:http` với server ở `http://localhost:3001`, hoặc đặt `ROADMAP_TEST_BASE_URL`. Script chỉ chạy với server/DB localhost, tạo rồi dọn đúng tài khoản kiểm thử; kiểm tra mở khóa, chuyển khóa, lưu kết quả âm, tách ngôn ngữ và không cộng XP lặp.
+
 ## Luyện nói theo chủ đề và hội thoại giọng nói
 
 Thư viện thêm 60 câu tiếng Anh và 160 câu tiếng Trung ngắn từ nội dung khóa học, chia 10 chủ đề, có nghĩa Việt; tiếng Trung có Pinyin. Chọn **Luyện nói → Câu mẫu theo chủ đề**, lọc chủ đề/tìm câu rồi nghe và luyện. Danh sách hiển thị 12 câu mỗi trang; các bài cũ vẫn được giữ. Đồng bộ local bằng `pnpm db:seed:speaking`; seed production hiện có cũng tự đồng bộ bộ câu này. Không cần migration, không xóa tiến độ học.

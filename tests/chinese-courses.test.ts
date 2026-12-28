@@ -70,7 +70,8 @@ test("course seeding reuses vocabulary IDs, preserves edits, is repeat-safe and 
     tables[model].set(String(value.id), value);
     return value;
   } }]));
-  const fake = { async $transaction(callback: (client: unknown) => Promise<unknown>) { return callback(tx); } } as unknown as PrismaClient;
+  // This fixture covers the authored curriculum, without an imported HSK bank.
+  const fake = { vocabulary: { findMany: async () => [] }, async $transaction(callback: (client: unknown) => Promise<unknown>) { return callback(tx); } } as unknown as PrismaClient;
   const first = await seedChineseCourses(fake);
   assert.equal(tables.course.size, 10);
   assert.equal(tables.lesson.size, 40);

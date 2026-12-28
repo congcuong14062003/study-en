@@ -42,8 +42,13 @@ import { paginationMeta, readPagination } from "@/lib/pagination";
 import { examCatalog, readExamAttempt, saveExamAnswers, startExam, submitExam } from "@/services/exams";
 import { examModeSchema } from "@/lib/exams";
 import type { Prisma } from "@prisma/client";
-import { learningLanguage } from "@/lib/languages";
+import { learningLanguage, practiceQuizId } from "@/lib/languages";
 import { selectLearningLanguage } from "@/services/languages";
+import { learningOverview } from "@/services/learning-overview";
+import { courseCatalogItems } from "@/services/course-catalog";
+import { learningRoadmap, startRoadmapLesson } from "@/services/learning-roadmap";
+import { startRoadmapCheckpoint } from "@/services/roadmap-checkpoints";
+import { pronunciationProgress, startPronunciationPractice } from "@/services/pronunciation";
 type Context = {
   params: Promise<{
     path: string[];
@@ -59,8 +64,8 @@ export async function GET(request: Request, { params }: Context) {
     switch (resource) {
       case "exams": {
         const user = await requireUser();
-        if (learningLanguage(user.profile?.targetLanguage) === "zh")
-          throw new ApiError("Luyện đề TOEIC/IELTS chỉ dành cho lộ trình tiếng Anh. Hãy mở Khóa học để học HSK.", 403);
+        if (learningLanguage(user.profile?.targetLanguage) !== "en")
+          throw new ApiError("Luyện đề TOEIC/IELTS chỉ dành cho lộ trình tiếng Anh. Hãy chuyển sang tiếng Anh để luyện đề.", 403);
         if (id) throw new ApiError("API không tồn tại.", 404);
         data = await examCatalog(user.id);
         break;
@@ -141,13 +146,7 @@ export async function GET(request: Request, { params }: Context) {
             60,
           );
           const [items, total, categories, lessonCount] = await Promise.all([
-            db.course.findMany({
-              where,
-              include,
-              orderBy: [{ level: "asc" }, { createdAt: "asc" }],
-              skip,
-              take: pageSize,
-            }),
+            courseCatalogItems(where, skip, pageSize, user?.id),
             db.course.count({ where }),
             db.course.findMany({
               where: { published: true, language },
@@ -311,9 +310,20 @@ export async function GET(request: Request, { params }: Context) {
         break;
       case "quiz":
         data = await publicQuiz(
-          id || (language === "zh" ? "practice-zh-vocabulary" : "practice-vocabulary"),
+          id || practiceQuizId(language),
           (await requireUser()).id,
         );
+        break;
+      case "learning-language":
+        data = await learningOverview((await requireUser()).id);
+        break;
+      case "roadmap":
+        if (id) throw new ApiError("API không tồn tại.", 404);
+        data = await learningRoadmap(language, (await currentUser())?.id);
+        break;
+      case "pronunciation":
+        if (id) throw new ApiError("API không tồn tại.", 404);
+        data = await pronunciationProgress((await requireUser()).id, language);
         break;
       case "dashboard":
         data = await dashboardData((await requireUser()).id, language);
@@ -513,9 +523,23 @@ async function mutate(request: Request, { params }: Context) {
     const raw = request.method === "DELETE" ? {} : await readJson(request);
     let data: unknown;
     switch (resource) {
+      case "roadmap": {
+        if (request.method !== "POST" || !["start", "checkpoint"].includes(id) || action) throw new ApiError("Hành động không hợp lệ.", 405);
+        const { lessonId } = z.object({ lessonId: z.string().min(1).max(200).optional() }).parse(raw);
+        if (id === "checkpoint") {
+          if (!lessonId) throw new ApiError("Chọn điểm đến để học vượt.", 400);
+          data = await startRoadmapCheckpoint(user.id, learningLanguage(user.profile?.targetLanguage), lessonId);
+        } else data = await startRoadmapLesson(user.id, learningLanguage(user.profile?.targetLanguage), lessonId);
+        break;
+      }
+      case "pronunciation": {
+        if (request.method !== "POST" || id !== "practice" || action) throw new ApiError("Hành động không hợp lệ.", 405);
+        data = await startPronunciationPractice(user.id, learningLanguage(user.profile?.targetLanguage), raw);
+        break;
+      }
       case "exams": {
-        if (learningLanguage(user.profile?.targetLanguage) === "zh")
-          throw new ApiError("Luyện đề TOEIC/IELTS chỉ dành cho lộ trình tiếng Anh. Hãy mở Khóa học để học HSK.", 403);
+        if (learningLanguage(user.profile?.targetLanguage) !== "en")
+          throw new ApiError("Luyện đề TOEIC/IELTS chỉ dành cho lộ trình tiếng Anh. Hãy chuyển sang tiếng Anh để luyện đề.", 403);
         if (!id || action !== "start" || request.method !== "POST") throw new ApiError("Hành động không hợp lệ.", 405);
         const { mode } = z.object({ mode: examModeSchema }).parse(raw);
         data = await startExam(user.id, id, mode);

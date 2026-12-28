@@ -20,7 +20,7 @@ import { PageHeading } from "@/components/dashboard/dashboard";
 import { LoadingSkeleton, ErrorState } from "@/components/ui/states";
 import type { WritingAnalysis } from "@/services/ai";
 import { useLearningLanguage } from "./language-switcher";
-import { languageTextUnits } from "@/lib/languages";
+import { languageTextUnits, learningLanguages } from "@/lib/languages";
 type AIStatus = {
   configured: boolean;
   plan: "FREE" | "PREMIUM";
@@ -112,7 +112,7 @@ export function Writing() {
   return (
     <>
       <PageHeading
-        title={language === "zh" ? "Ý tưởng của bạn, bằng tiếng Trung." : "Ý tưởng của bạn, bằng tiếng Anh."}
+        title={`Ý tưởng của bạn, bằng ${learningLanguages[language].name.toLowerCase()}.`}
         description="Viết, nhận phản hồi có cấu trúc và xem lại tiến bộ của mình."
       >
         <Badge>
@@ -149,8 +149,8 @@ export function Writing() {
               if (analysis) setAnalysis(null);
             }}
             maxLength={10000}
-            aria-label={language === "zh" ? "Bài viết tiếng Trung" : "Bài viết tiếng Anh"}
-            placeholder={language === "zh" ? "在这里写中文… Viết tiếng Trung tại đây." : "Your words matter. Start writing here…"}
+            aria-label={`Bài viết ${learningLanguages[language].name.toLowerCase()}`}
+            placeholder={`Viết ${learningLanguages[language].name.toLowerCase()} tại đây…`}
           />
           <div className="writing-toolbar">
             <span

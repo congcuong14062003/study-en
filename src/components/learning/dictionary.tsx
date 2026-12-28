@@ -12,6 +12,7 @@ import type { Word } from "./vocabulary";
 import { VocabularyExampleTranslation } from "./vocabulary-example-translation";
 import { VocabularyExampleAudio } from "./vocabulary-example-audio";
 import { useLearningLanguage } from "./language-switcher";
+import { learningLanguages } from "@/lib/languages";
 import { ChineseTextTools } from "./chinese-text-tools";
 import { PronunciationCheck } from "./pronunciation-check";
 export function Dictionary() {
@@ -63,7 +64,7 @@ export function Dictionary() {
     <div className="content-narrow">
       <PageHeading
         title="Hiểu một từ. Dùng đúng cách."
-        description={`Từ điển ${language === "zh" ? "Trung" : "Anh"}–Việt trong thư viện học tập của bạn.`}
+        description={`Từ điển ${learningLanguages[language].name} – Tiếng Việt trong thư viện học tập của bạn.`}
       />
       <Card className="dictionary-search">
         <Search size={23} />
@@ -74,7 +75,7 @@ export function Dictionary() {
             setQ(e.target.value);
             setSelected(null);
           }}
-          placeholder={language === "zh" ? "Tra chữ Hán, Pinyin hoặc nghĩa tiếng Việt…" : "Tra từ tiếng Anh hoặc nghĩa tiếng Việt…"}
+          placeholder={language === "zh" ? "Tra chữ Hán, Pinyin hoặc nghĩa tiếng Việt…" : `Tra từ ${learningLanguages[language].name.toLowerCase()} hoặc nghĩa tiếng Việt…`}
           aria-label="Tra từ điển"
           autoComplete="off"
         />
@@ -139,7 +140,7 @@ export function Dictionary() {
           <h1>{selected.word}</h1>
           <p>{selected.pinyin || selected.ipa}</p>
           <div className="flex-row mt-4">
-            {language === "zh" ? <AudioButton text={selected.word} lang="zh-CN" label="Tiếng Trung phổ thông" /> : <>
+            {language !== "en" ? <AudioButton text={selected.word} lang={learningLanguages[language].speech} label={learningLanguages[language].name} /> : <>
               <AudioButton text={selected.word} lang="en-GB" label="British" />
               <AudioButton text={selected.word} lang="en-US" label="American" />
             </>}
