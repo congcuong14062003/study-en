@@ -3,7 +3,7 @@ import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/utils";
-import { DEFAULT_LEARNING_LANGUAGE, learningLanguages, type LearningLanguage } from "@/lib/languages";
+import { DEFAULT_LEARNING_LANGUAGE, developmentNotice, learningLanguageCodes, learningLanguages, type LearningLanguage } from "@/lib/languages";
 const Context = createContext<LearningLanguage>(DEFAULT_LEARNING_LANGUAGE);
 export const LearningLanguageProvider = Context.Provider;
 export function useLearningLanguage() {
@@ -15,6 +15,11 @@ export function useLanguageSelection() {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   async function change(value: LearningLanguage, destination: "resume" | "catalog" = "resume") {
+    const notice = developmentNotice(value);
+    if (notice) {
+      toast.info(notice, { id: "language-in-development" });
+      return;
+    }
     if (value === language || busy || pending) return;
     setBusy(true);
     try {
@@ -44,8 +49,8 @@ export function LanguageSwitcher() {
         disabled={busy}
         onChange={(e) => void change(e.target.value as LearningLanguage)}
       >
-        {Object.entries(learningLanguages).map(([code, item]) => (
-          <option value={code} key={code}>{item.name}</option>
+        {learningLanguageCodes.map((code) => (
+          <option value={code} key={code}>{learningLanguages[code].name}{developmentNotice(code) && " · Đang phát triển"}</option>
         ))}
       </select>
       {busy && <small role="status">Đang chuyển…</small>}

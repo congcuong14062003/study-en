@@ -1,7 +1,9 @@
+import { segmentLocale, segmentLearningText } from "./languages";
+
 export type SentenceToken = { id: string; value: string };
 export function tokenizeSentence(sentence: string): SentenceToken[] {
-  const values = /\p{Script=Han}/u.test(sentence)
-    ? Array.from(new Intl.Segmenter("zh", { granularity: "word" }).segment(sentence), (part) => part.segment).filter((value) => value.trim())
+  const values = segmentLocale(sentence)
+    ? segmentLearningText(sentence).filter((value) => value.trim())
     : sentence.match(/[A-Za-zÀ-ỹ0-9']+|[.,!?;:]/g) || [];
   return values.map((value, index) => ({ id: `token-${index}-${value}`, value }));
 }

@@ -1,6 +1,6 @@
 import { Landing } from "@/components/landing";
 import { siteDescription, siteName } from "@/lib/site";
-import { learningLanguages } from "@/lib/languages";
+import { availableLanguages, learningLanguages } from "@/lib/languages";
 export default function HomePage() {
   const data = {
     "@context": "https://schema.org",
@@ -18,7 +18,7 @@ export default function HomePage() {
           __html: JSON.stringify(data).replace(/</g, "\\u003c"),
         }}
       />
-      <Landing languages={Object.values(learningLanguages).map(({ name }) => name)} />
+      <Landing languages={availableLanguages.map((code) => learningLanguages[code].name)} />
     </>
   );
 }

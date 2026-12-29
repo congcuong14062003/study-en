@@ -1,4 +1,5 @@
 import { getServerSession, type NextAuthOptions } from "next-auth";
+import { activeLanguage } from "./languages";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
@@ -181,6 +182,7 @@ export async function currentUser() {
   )
     return null;
   const { passwordHash: _, ...safe } = user;
+  if (safe.profile) safe.profile.targetLanguage = activeLanguage(safe.profile.targetLanguage);
   return safe;
 }
 export async function requireUser() {

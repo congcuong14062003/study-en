@@ -72,7 +72,10 @@ async function main() {
     const due = await request("vocabulary/reviews");
     assert.equal(due.length, starter.added);
     assert.ok(due.every((row: { vocabulary: { language: string } }) => row.vocabulary.language === "zh"));
-    assert.ok(due.every((row: { vocabulary: { level: string } }) => row.vocabulary.level === "Nhập môn"), "Starter pack prioritizes beginner words, not alphabetical level names");
+    const beginnerCount = await db.vocabulary.count({ where: { language: "zh", level: "Nhập môn" } });
+    const dueLevels = due.map((row: { vocabulary: { level: string } }) => row.vocabulary.level);
+    assert.equal(dueLevels.filter((level: string) => level === "Nhập môn").length, Math.min(starter.added, beginnerCount));
+    assert.ok(dueLevels.every((level: string) => level === "Nhập môn" || level === "Cơ bản"));
     const library = await request("vocabulary?paginated=1&pageSize=15");
     assert.ok(library.facets.totalWords >= 3024);
     const zhLesson = selection.resumeHref.split("/").pop();
@@ -112,6 +115,17 @@ async function main() {
     assert.ok((await request("ai")).some((c: { id: string }) => c.id === conversation.id));
     assert.equal((await request("dashboard")).user.progress.wordsLearned, 1);
     assert.equal((await request("dashboard")).user.progress.lessonsCompleted, 0);
+    for (const language of ["ja", "ko"]) {
+      const selection = await request("learning-language", "POST", { language });
+      assert.ok(selection.resumeHref.startsWith("/lessons/" + language + "-"));
+      const lesson = await request(selection.resumeHref.slice(1));
+      assert.equal(lesson.lesson.course.language, language);
+      assert.equal(lesson.words.length, 4);
+      assert.equal(lesson.quiz.questions.length, 4);
+      const blocked = await request("learning-language", "POST", { language: "fr" }, 403);
+      assert.match(blocked.error, /đang phát triển/);
+      assert.equal((await request("me")).profile.targetLanguage, language);
+    }
     console.log("Language HTTP checks passed: scoped libraries/cards/AI, progress resume/completion, language switching, English CEFR preservation, validation and authentication.");
   } finally {
     for (const id of users) {

@@ -42,16 +42,17 @@ export function Landing({ languages }: { languages: string[] }) {
               HƠN
             </span>
             <h1>
-              Khám phá
+              <span>Học tiếng Anh</span>
               <br />
-              tri thức
+              và nhiều
+              <span className="hero-spark" aria-hidden="true">✦</span>
               <br />
-              <span>mỗi ngày.</span>
-              <span className="hero-spark">✦</span>
+              ngôn ngữ khác
             </h1>
             <p>
-              Chọn một trong {languages.length} ngôn ngữ và bắt đầu từ trình độ
-              của bạn. Cùng Cú Mây luyện nghe, nói, đọc, viết qua từng bài học ngắn.
+              Bạn thích tiếng Anh, tiếng Trung, tiếng Nhật hay tiếng Hàn?
+              Chọn một trong {languages.length} ngôn ngữ và cùng Cú Mây luyện
+              nghe, nói, đọc, viết theo lộ trình riêng.
             </p>
             <div className="hero-ctas">
               <Button size="lg" asChild>

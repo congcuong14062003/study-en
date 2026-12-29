@@ -1,5 +1,5 @@
 import type { MascotPose } from "@/components/course/journey-mascot";
-import { learningLanguage, learningLanguages } from "./languages";
+import { activeLanguage, learningLanguages } from "./languages";
 import { appUrl } from "./mail";
 import path from "node:path";
 
@@ -25,7 +25,7 @@ export function reminderEmail({ date, language, lastStudyDate, streak, minutes }
     : gap === 2 ? ["wave", "Mây vẫn giữ chỗ cho bạn", "Hôm qua mình nghỉ một nhịp. Hôm nay mở sách lại nhé? Mây đã phủi bụi rồi, dù thật ra chẳng có hạt nào."]
     : gap === 7 ? ["surprised", "Một tuần rồi, Mây có tin vui!", "Sách vẫn ở đây, bài cũ vẫn ở đây và Mây vẫn chưa biết pha cà phê. Mình ôn một câu cho tỉnh ngủ nhé!"]
     : scenes[day % scenes.length];
-  const course = learningLanguages[learningLanguage(language)].name;
+  const course = learningLanguages[activeLanguage(language)].name;
   const goal = active ? `Chuỗi ${streak} ngày · Hôm nay mình chinh phục ngày thứ ${streak + 1}!` : `Mục tiêu hôm nay · ${minutes} phút`;
   const href = appUrl("/courses");
   const settings = appUrl("/settings#email-reminders");

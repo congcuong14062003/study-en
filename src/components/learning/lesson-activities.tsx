@@ -92,7 +92,7 @@ export function WordMatch({ words, onComplete }: { words: Vocabulary[]; onComple
               className={`${wordId === word.id ? "selected" : ""} ${matched.includes(word.id) ? "matched" : ""}`}
               onClick={() => {
                 setWordId(word.id);
-                if (word.language === "zh") speak(word.word, "zh-CN", 0.9);
+                if (word.language && word.language !== "en") speak(word.word, speechLanguage(word.word, word.language), 0.9);
               }}
             >
               {matched.includes(word.id) && <Check size={15} />}
@@ -324,7 +324,7 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
 }
 
 function wordPattern(word: string) {
-  if (/\p{Script=Han}/u.test(word)) return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u");
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word)) return new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "u");
   return new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
 }
 export function hasListeningGap(word: Vocabulary) {

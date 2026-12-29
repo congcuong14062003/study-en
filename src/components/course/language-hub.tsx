@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Check, Globe2, Loader2 } from "lucide-react";
+import { ArrowRight, Check, Clock3, Globe2, Loader2 } from "lucide-react";
 import { useData } from "@/hooks/use-data";
-import { DEFAULT_LEARNING_LANGUAGE, learningLanguages } from "@/lib/languages";
+import { DEFAULT_LEARNING_LANGUAGE, developmentNotice, learningLanguageCodes, learningLanguages } from "@/lib/languages";
 import type { LearningOverview } from "@/services/learning-overview";
 import { useLanguageSelection } from "@/components/learning/language-switcher";
 
@@ -14,19 +14,21 @@ export function LanguageHub({ signedIn }: { signedIn: boolean }) {
       <div className="language-hub-heading"><span><Globe2 size={19} /> THẾ GIỚI NGÔN NGỮ</span>
         <p>Một tài khoản. Nhiều hành trình. Học theo nhịp của bạn.</p></div>
       <div className="language-hub-grid">
-        {Object.entries(learningLanguages).map(([code, item]) => {
+        {learningLanguageCodes.map((code) => {
+          const item = learningLanguages[code];
+          const preview = Boolean(developmentNotice(code));
           const selected = code === language;
           const stats = data?.find((row) => row.language === code);
           return (
             <button key={code} type="button" className={`language-tile ${item.color} ${selected ? "selected" : ""}`}
-              aria-pressed={selected} disabled={busy || (!signedIn && !selected)}
-              onClick={() => void change(code as typeof language, "catalog")}>
+              aria-pressed={selected} disabled={busy || (!signedIn && !selected && !preview)}
+              onClick={() => void change(code, "catalog")}>
               <span className="language-emblem" aria-hidden="true">{item.symbol}</span>
               <span className="language-tile-copy"><strong>{item.name}</strong><small>{item.native}{code === DEFAULT_LEARNING_LANGUAGE ? " · Mặc định" : ""}</small>
-                <span>{item.description}</span>
-                {stats && <small>{stats.courses ? `${stats.courses} khóa · ${stats.lessons} bài · Đã xong ${stats.completed} bài` : "Chưa có khóa học · Có thể chọn để luyện cùng AI Tutor"}</small>}
+                <span>{preview ? "Đang phát triển" : item.description}</span>
+                {!preview && stats && <small>{stats.courses ? `${stats.courses} khóa · ${stats.lessons} bài · Đã xong ${stats.completed} bài` : "Chưa có khóa học · Có thể chọn để luyện cùng AI Tutor"}</small>}
               </span>
-              <span className="language-tile-action">{busy ? <Loader2 className="spin" size={18} /> : selected ? <Check size={20} /> : <ArrowRight size={20} />}</span>
+              <span className="language-tile-action">{preview ? <Clock3 size={18} /> : busy ? <Loader2 className="spin" size={18} /> : selected ? <Check size={20} /> : <ArrowRight size={20} />}</span>
             </button>
           );
         })}

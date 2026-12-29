@@ -33,13 +33,10 @@ const commonMeanings: Record<string, string> = {
   please: "làm ơn", ready: "sẵn sàng", put: "đặt; để", themself: "chính họ",
 };
 
-export function splitReadingWords(text: string) {
-  if (/\p{Script=Han}/u.test(text)) return Array.from(new Intl.Segmenter("zh", { granularity: "word" }).segment(text), (part) => part.segment);
-  return text.split(/([A-Za-z]+(?:['’\-][A-Za-z]+)*)/g).filter(Boolean);
-}
+export { segmentLearningText as splitReadingWords } from "./languages";
 
 export function isReadingWord(token: string) {
-  return /^(?:[A-Za-z]+(?:['’\-][A-Za-z]+)*|\p{Script=Han}+)$/u.test(token);
+  return /^(?:[A-Za-z]+(?:['’\-][A-Za-z]+)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]+)$/u.test(token);
 }
 
 export function readingWordContext(text: string, start: number, length: number) {

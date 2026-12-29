@@ -12,6 +12,7 @@ import { legacyLearningPathLessons } from "./path-content";
 import { c2Courses, c2Grammar, c2Lessons, c2Listening, c2Questions, c2Reading, c2Vocabulary } from "./c2-content";
 import { examPapers } from "./exam-content";
 import { seedChinese } from "./chinese-content";
+import { seedStarterCourses } from "./starter-courses";
 import { seedChineseVocabulary } from "./chinese-vocabulary";
 import { seedSpeakingSamples } from "./speaking-samples";
 const db = new PrismaClient();
@@ -19,6 +20,7 @@ async function main() {
     await seedSpeakingSamples(db);
     await seedChineseVocabulary(db);
     await seedChinese(db);
+    await seedStarterCourses(db);
     for (const paper of examPapers) {
         const data = { ...paper, questions: paper.questions as unknown as Prisma.InputJsonValue, published: true };
         await db.examPaper.upsert({ where: { id: paper.id }, create: data, update: data });

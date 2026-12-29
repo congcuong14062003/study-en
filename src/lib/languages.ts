@@ -73,6 +73,14 @@ export const learningLanguages = {
 export type LearningLanguage = keyof typeof learningLanguages;
 export const learningLanguageCodes = Object.keys(learningLanguages) as [LearningLanguage, ...LearningLanguage[]];
 export const learningLanguageSchema = z.enum(learningLanguageCodes);
+export const availableLanguages: readonly LearningLanguage[] = ["en", "zh", "ja", "ko"];
+export function developmentNotice(code: LearningLanguage) {
+  return availableLanguages.includes(code) ? null : `Khóa học ${learningLanguages[code].name.replace(/^Tiếng /, "tiếng ")} đang phát triển.`;
+}
+export function activeLanguage(value?: string | null) {
+  const code = learningLanguage(value);
+  return availableLanguages.includes(code) ? code : DEFAULT_LEARNING_LANGUAGE;
+}
 export const learningLevels = [...new Set<string>(Object.values(learningLanguages).flatMap((item) => [...item.levels]))] as [string, ...string[]];
 
 export function learningLanguage(value?: string | null): LearningLanguage {
@@ -95,15 +103,23 @@ export function speechLanguage(text: string, language?: string | null) {
   return /\p{Script=Han}/u.test(text) ? "zh-CN" : "en-US";
 }
 export function languageTextUnits(text: string) {
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))
+    return segmentLearningText(text).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
   return /\p{Script=Han}/u.test(text)
     ? Array.from(text.matchAll(/\p{Script=Han}/gu)).length
     : text.trim().split(/\s+/).filter(Boolean).length;
 }
+export function segmentLocale(text: string) {
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return "ja";
+  if (/\p{Script=Hangul}/u.test(text)) return "ko";
+  return /\p{Script=Han}/u.test(text) ? "zh" : null;
+}
 export function segmentLearningText(text: string) {
-  if (!/\p{Script=Han}/u.test(text))
+  const locale = segmentLocale(text);
+  if (!locale)
     return text.split(/([A-Za-z]+(?:['’\-][A-Za-z]+)*)/g).filter(Boolean);
   return Array.from(
-    new Intl.Segmenter("zh", { granularity: "word" }).segment(text),
+    new Intl.Segmenter(locale, { granularity: "word" }).segment(text),
     (part) => part.segment,
   );
 }

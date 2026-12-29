@@ -6,6 +6,24 @@ import { tokenizeSentence, insertSentenceToken } from "../src/lib/sentence-order
 import { splitReadingWords, isReadingWord, lookupReadingWord, buildGlossary } from "../src/lib/reading-glossary";
 import { compareTranscript } from "../src/services/speech";
 import { chineseTopics } from "../prisma/chinese-content";
+import { starterTopics } from "../prisma/starter-topics";
+
+test("Japanese and Korean starter lessons have playable matching, sentence and audio activities", () => {
+  for (const code of ["ja", "ko"] as const) {
+    for (const { entries, gap } of starterTopics[code]) {
+      const sentence = entries[0][2];
+      assert.ok(sentence.includes(gap[0]));
+      assert.equal(new Set(entries.map(e => e[1])).size, 4);
+      assert.ok(tokenizeSentence(sentence).length > 2);
+      assert.equal(splitReadingWords(sentence).join(""), sentence);
+      assert.ok(languageTextUnits(entries.map(e => e[2]).join(" ")) >= 3);
+      for (const [word, , example] of entries) {
+        assert.ok(example.includes(word));
+        assert.equal(speechLanguage(example), learningLanguages[code].speech);
+      }
+    }
+  }
+});
 
 test("supported learning languages preserve English defaults", () => {
   assert.equal(DEFAULT_LEARNING_LANGUAGE, "en");

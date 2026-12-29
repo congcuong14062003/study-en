@@ -1,9 +1,12 @@
 import { db } from "@/lib/db";
-import { learningLanguageSchema } from "@/lib/languages";
+import { developmentNotice, learningLanguageSchema } from "@/lib/languages";
+import { ApiError } from "@/lib/security";
 import { lockUser } from "./learning";
 
 export async function selectLearningLanguage(userId: string, raw: unknown) {
   const language = learningLanguageSchema.parse(raw);
+  const notice = developmentNotice(language);
+  if (notice) throw new ApiError(notice, 403);
   return db.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: { subscription: true } });
