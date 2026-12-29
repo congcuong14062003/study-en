@@ -12,7 +12,13 @@ Khi triển khai lần đầu, chạy `pnpm db:migrate`, tạo cặp khóa bằn
 
 Trong phần Thói quen học tập, chọn **Nhận email nhắc học từ Cú Mây** và lưu. Email mặc định tắt, sử dụng cùng giờ Việt Nam với Web Push và có thể bật độc lập. Máy chủ dùng SMTP hiện có và nhúng ảnh PNG trong thư. Đặt `NEXTAUTH_URL` thành địa chỉ công khai khi triển khai để các liên kết học và tắt email hoạt động ngoài máy chủ.
 
-Áp dụng migration `20261229000000_email_reminders`. Bộ hẹn giờ Docker chạy khi có `SMTP_HOST` và `SMTP_FROM`. Mỗi tài khoản được thử gửi tối đa một lần mỗi ngày, kể cả khi SMTP báo lỗi. Lệnh `pnpm exec tsx scripts/integration-email-reminders.ts` dùng PostgreSQL cục bộ và dựng thư trong bộ nhớ.
+Áp dụng migration `20261229000001_email_reminder_retry` sau migration email. Docker dùng bộ hẹn giờ khi có `SMTP_HOST` và `SMTP_FROM`. Sau khi SMTP chấp nhận thư, hệ thống ghi ngày gửi. Lỗi tạm thời được thử lại sau 5 rồi 10 phút, tối đa 3 lần trong ngày. Lỗi SMTP 5xx dừng đến ngày tiếp theo. Lệnh `pnpm exec tsx scripts/integration-email-reminders.ts` dùng PostgreSQL cục bộ và dựng thư trong bộ nhớ.
+
+### Lịch production trên Vercel Hobby
+
+1. Tạo khóa riêng bằng `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Lưu cùng giá trị `CRON_SECRET` ở Vercel Production và GitHub → Settings → Secrets and variables → Actions → Secrets. Giữ `STUDY_REMINDER_WORKER` tắt trên Vercel.
+2. Deploy nhánh mặc định với cấu hình mới. Kiểm tra địa chỉ trong `.github/workflows/reminders.yml` đúng domain production, không chuyển hướng. Đặt repository variable `REMINDERS_ENABLED=true` trong Actions → Variables để bật lịch. Kiểm tra hạn mức Actions trước khi bật cho kho riêng tư.
+3. Workflow Study reminders gọi `GET /api/cron/reminders` với Bearer token mỗi 5 phút theo lịch, có thể trễ khi GitHub bận. Chạy thủ công cũng sẽ gửi thật cho các tài khoản đến giờ. Xem số thư SMTP chấp nhận và số lỗi trong kết quả hoặc tìm `Study reminder run` trong Vercel Logs. Mã 401 báo thiếu hoặc sai khóa, 503 báo thiếu cấu hình SMTP hoặc có lỗi xử lý.
 
 ## Chạy ngay trên máy hiện tại
 

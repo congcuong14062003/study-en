@@ -83,6 +83,8 @@ model Profile {
   notificationsEnabled Boolean @default(true)
   emailReminders Boolean @default(false)
   emailReminderDate String @default("")
+  emailRetryAt DateTime?
+  emailAttempts Int @default(0)
   publicLeaderboard Boolean @default(false)
   language String @default("vi")
   targetLanguage String @default("en")

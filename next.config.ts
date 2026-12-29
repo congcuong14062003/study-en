@@ -24,6 +24,9 @@ process.env.NEXTAUTH_URL = nextAuthUrl;
 
 const config: NextConfig = {
   output: "standalone",
+  outputFileTracingIncludes: {
+    "/api/cron/reminders": ["./public/brand/owl-may/*.png"],
+  },
   poweredByHeader: false,
   env: {
     NEXTAUTH_URL: nextAuthUrl,

@@ -27,7 +27,15 @@ async function main() {
     await db.profile.update({ where: {userId:id}, data: { emailReminders: true } });
     await run(new Date(+now - 60000));
     assert.equal(messages.length, 0);
-    await Promise.all([run(now),run(now)]);
+    const failure = await dispatchReminderEmails(now, async () => {
+      throw Object.assign(new Error("temporary failure"), { responseCode: 451 });
+    }, id);
+    assert.equal(failure.failed, 1);
+    await run(new Date(+now + 240000));
+    assert.equal(messages.length, 0);
+    const retry = new Date(+now + 300000);
+    await Promise.all([run(retry),run(retry)]);
+    await run(new Date(+now + 600000));
     assert.equal(messages.length, 1);
     const message = messages[0];
     assert.match(message.html, /tiếng Trung/i);

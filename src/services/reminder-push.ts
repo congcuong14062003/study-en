@@ -65,7 +65,7 @@ export async function dispatchReminders(now = new Date(), send = deliver) {
 }
 
 export function startReminderWorker() {
-  async function tick(channel: string, run: () => Promise<void>) {
+  async function tick(channel: string, run: () => Promise<unknown>) {
     try { await run(); }
     catch { console.error("Study reminder scheduling failed", channel); }
     setTimeout(() => void tick(channel, run), 30000).unref();
