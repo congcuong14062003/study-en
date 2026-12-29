@@ -18,7 +18,7 @@ Trong phần Thói quen học tập, chọn **Nhận email nhắc học từ Cú
 
 1. Tạo khóa riêng bằng `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Lưu cùng giá trị `CRON_SECRET` ở Vercel Production và GitHub → Settings → Secrets and variables → Actions → Secrets. Giữ `STUDY_REMINDER_WORKER` tắt trên Vercel.
 2. Deploy nhánh mặc định với cấu hình mới. Kiểm tra địa chỉ trong `.github/workflows/reminders.yml` đúng domain production, không chuyển hướng. Đặt repository variable `REMINDERS_ENABLED=true` trong Actions → Variables để bật lịch. Kiểm tra hạn mức Actions trước khi bật cho kho riêng tư.
-3. Workflow Study reminders gọi `GET /api/cron/reminders` với Bearer token mỗi 5 phút theo lịch, có thể trễ khi GitHub bận. Chạy thủ công cũng sẽ gửi thật cho các tài khoản đến giờ. Xem số thư SMTP chấp nhận và số lỗi trong kết quả hoặc tìm `Study reminder run` trong Vercel Logs. Mã 401 báo thiếu hoặc sai khóa, 503 báo thiếu cấu hình SMTP hoặc có lỗi xử lý.
+3. Workflow Study reminders gọi `GET /api/cron/reminders` với Bearer token mỗi 5 phút theo lịch, có thể trễ khi GitHub bận. Chạy thủ công dùng POST để kiểm tra SMTP và ảnh, không gửi thư hoặc Web Push. Xem số thư SMTP chấp nhận và số lỗi trong kết quả hoặc tìm `Study reminder run` trong Vercel Logs. Mã 401 báo thiếu hoặc sai khóa, 503 báo thiếu cấu hình SMTP hoặc có lỗi xử lý.
 
 ## Chạy ngay trên máy hiện tại
 
