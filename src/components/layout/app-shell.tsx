@@ -13,6 +13,7 @@ import {
   Shield,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { ReminderIndicator } from "../account/study-reminder";
 import { Brand } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -238,6 +239,7 @@ export function AppShell({
             >
               <Link href="/notifications" aria-label="Thông báo">
                 <Bell size={18} />
+                {user && !admin && <ReminderIndicator userId={user.id} />}
               </Link>
             </Button>
             <Link

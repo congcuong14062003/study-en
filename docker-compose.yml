@@ -31,6 +31,7 @@ services:
     env_file:
       - .env
     environment:
+      - STUDY_REMINDER_WORKER=true
       - DATABASE_URL=postgresql://englishmaster:${POSTGRES_PASSWORD:-e2e054ed6d740eb22228dd7845d80405c9495f29ec32923c}@postgres:5432/englishmaster?schema=public
 
 volumes:

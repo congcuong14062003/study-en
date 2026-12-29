@@ -25,6 +25,7 @@ import { Card, Badge } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeading, StatCard } from "@/components/dashboard/dashboard";
 import { LoadingSkeleton, ErrorState } from "@/components/ui/states";
+import { DeviceReminder } from "./study-reminder";
 import { AvatarEditor } from "@/components/account/avatar-editor";
 import type { DashboardData } from "@/services/dashboard";
 export function ProfileSettings({ settings = false }: { settings?: boolean }) {
@@ -45,11 +46,13 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
           dailyMinutes: Number(f.get("dailyMinutes")),
           reminderTime: f.get("reminderTime"),
           notificationsEnabled: f.get("notificationsEnabled") === "on",
+          emailReminders: f.get("emailReminders") === "on",
           publicLeaderboard: f.get("publicLeaderboard") === "on",
           language: "vi",
         }),
       });
       toast.success("Đã lưu thay đổi");
+      window.dispatchEvent(new Event("reminder-settings"));
       refresh();
     } catch (e) {
       toast.error((e as Error).message);
@@ -280,7 +283,7 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
                 defaultValue={u.profile?.reminderTime || "20:00"}
               />
               <span className="field-help">
-                Nhắc học trong ứng dụng khi bạn mở dashboard sau giờ đã chọn.
+                Theo giờ Việt Nam (UTC+7). Mây sẽ bỏ qua ngày bạn đã học.
               </span>
             </div>
           </div>
@@ -290,8 +293,21 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
               name="notificationsEnabled"
               defaultChecked={u.profile?.notificationsEnabled}
             />
-            Nhận thông báo trong ứng dụng
+            Nhắc học trong ứng dụng và trên trình duyệt
           </label>
+          <DeviceReminder enabled={!!u.profile?.notificationsEnabled} />
+          <div className="mt-4 flex items-center gap-3" id="email-reminders">
+            <img src="/brand/owl-may/wink.svg" alt="" width="68" height="72" />
+            <div className="min-w-0">
+              <label className="checkbox-label">
+                <input type="checkbox" name="emailReminders" defaultChecked={u.profile?.emailReminders} />
+                Nhận email nhắc học từ Cú Mây
+              </label>
+              <p className="field-help" style={{ overflowWrap: "anywhere" }}>
+                Tối đa một thư mỗi ngày đến {u.email} theo giờ đã chọn, kể cả khi tắt thông báo trình duyệt.
+              </p>
+            </div>
+          </div>
         </Card>
         <Card className="section-card">
           <h2>Quyền riêng tư</h2>

@@ -68,6 +68,7 @@ export const profileSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
   notificationsEnabled: z.boolean().optional(),
+  emailReminders: z.boolean().optional(),
   publicLeaderboard: z.boolean().optional(),
   language: z.enum(["vi", "en"]).optional(),
 });

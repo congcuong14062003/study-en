@@ -45,6 +45,7 @@ import { useLearningLanguage } from "@/components/learning/language-switcher";
 import { learningLanguages } from "@/lib/languages";
 import { LanguageHub } from "./language-hub";
 import { LearningRoadmap } from "./learning-roadmap";
+import { CourseJumpGate } from "./course-jump-gate";
 export type CourseRecord = {
   id: string;
   language: string;
@@ -307,6 +308,7 @@ function CourseCatalog({ id, userId }: { id?: string; userId?: string }) {
         <Link className="back-link" href="/courses">
           <ArrowLeft size={15} /> Tất cả khóa học
         </Link>
+        <CourseJumpGate courseId={c.id} signedIn={Boolean(userId)} />
         <div className="course-detail-layout">
           <div>
             <Card className={`content-header course-detail-hero ${c.color}`}>

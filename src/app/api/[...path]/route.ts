@@ -1,3 +1,5 @@
+import { manageReminder, publicKey } from "@/services/reminder-push";
+import { ensureDailyReminder } from "@/services/reminders";
 import { compareTranscript } from "@/services/speech";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -346,6 +348,11 @@ export async function GET(request: Request, { params }: Context) {
           orderBy: { updatedAt: "desc" },
         });
         break;
+      case "reminders": {
+        const user = await requireUser();
+        data = { publicKey: publicKey(), enabled: !!user.profile?.notificationsEnabled, reminder: await ensureDailyReminder(user.id) ?? null };
+        break;
+      }
       case "notifications":
         data = await db.notification.findMany({
           where: { userId: (await requireUser()).id },
@@ -762,6 +769,11 @@ async function mutate(request: Request, { params }: Context) {
           });
         break;
       }
+      case "reminders":
+        if (request.method !== "POST" || !id || action) throw new ApiError("Yêu cầu không hợp lệ.");
+        if (!["enable", "disable", "status"].includes(id)) throw new ApiError("API không tồn tại.", 404);
+        data = await manageReminder(user.id, id, raw);
+        break;
       case "profile":
         data = await db.$transaction(async (tx) => {
           const { name, ...profile } = profileSchema.parse(raw);

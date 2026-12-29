@@ -15,6 +15,19 @@ import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { LanguageHub } from "./language-hub";
 import { RoadmapCheckpointDialog, type CheckpointDestination } from "./roadmap-checkpoint-dialog";
+import { JourneyMascot, JourneyChest, type MascotPose } from "./journey-mascot";
+import { courseJumpDestination } from "@/lib/roadmap-course-jump";
+
+const companionScenes: { pose: MascotPose; caption: string }[] = [
+  { pose: "read", caption: "Mỗi ngày một chút!" },
+  { pose: "encourage", caption: "Mây luôn cổ vũ bạn!" },
+  { pose: "think", caption: "Cùng tìm câu trả lời nhé!" },
+  { pose: "wink", caption: "Bạn làm được mà!" },
+  { pose: "surprised", caption: "Ồ, thêm một điều mới!" },
+  { pose: "celebrate", caption: "Tiến bộ từng ngày!" },
+  { pose: "sleepy", caption: "Nghỉ một chút rồi học tiếp nhé!" },
+  { pose: "wave", caption: "Cùng Mây khám phá tiếp nào!" },
+];
 
 export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn: boolean; withLanguages?: boolean }) {
   const language = useLearningLanguage();
@@ -56,40 +69,47 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
     <div className="roadmap-layout">
       <div className="roadmap-main">
         {data.stages.map((stage, stageIndex) => {
-          const stageTarget = stage.units.flatMap((unit) => unit.nodes).find((node) => node.state !== "premium");
-          return <section id={`roadmap-${stage.id}`} key={stage.id} className={`roadmap-stage ${stage.color} ${selected === stage.id ? "expanded" : ""}`}>
-          <button type="button" className="roadmap-stage-heading" aria-expanded={selected === stage.id} aria-controls={`stage-body-${stage.id}`} onClick={() => setChosenStage(selected === stage.id ? "closed" : stage.id)}>
+          return <section id={`roadmap-${stage.id}`} key={stage.id} className={`roadmap-stage ${stage.color} expanded ${selected === stage.id ? "selected-stage" : ""}`}>
+          <button type="button" className="roadmap-stage-heading" aria-expanded={true} aria-controls={`stage-body-${stage.id}`} onClick={() => setChosenStage(stage.id)}>
             <span className="roadmap-stage-number">{stage.total && stage.completed === stage.total ? <Check size={22} /> : stageIndex + 1}</span>
             <span><small>{stage.label} · {stage.total ? `${stage.completed}/${stage.total} bài hoàn thành${stage.skipped ? ` · ${stage.skipped} bài học vượt` : ""}` : "Đang bổ sung"}</small><strong>{stage.title}</strong><span>{stage.description}</span></span>
             <ChevronDown size={20} className="roadmap-chevron" />
           </button>
-          {selected === stage.id && <div id={`stage-body-${stage.id}`} className="roadmap-stage-body">
+          <div id={`stage-body-${stage.id}`} className="roadmap-stage-body">
             {!stage.total && <p className="roadmap-coming-soon">Chặng này sẽ mở khi có bài học được xuất bản. Các chặng hiện có vẫn lưu đầy đủ tiến độ của bạn.</p>}
-            <CheckpointOffer target={stageTarget} disabled={Boolean(busy)} onRequest={requestCheckpoint} />
-            {stage.units.map((unit, unitIndex) => <div className="roadmap-unit" key={unit.id}>
-              <div className="roadmap-unit-title"><span>CHẶNG {unitIndex + 1}</span><h2>{unit.title}{unit.part > 1 ? ` · Phần ${unit.part}` : ""}</h2></div>
-              {unit.nodes[0]?.id !== stageTarget?.id && <CheckpointOffer target={unit.nodes[0]} disabled={Boolean(busy)} onRequest={requestCheckpoint} />}
+            {stage.units.map((unit, unitIndex) => {
+              const courseStart = unit.part === 1;
+              const jump = courseStart ? courseJumpDestination(data, unit.courseId) : null;
+              const sceneOffset = (stageIndex + unitIndex) * 2;
+              return <div className="roadmap-unit" key={unit.id}>
+              <div className="roadmap-unit-title"><span>{courseStart ? "KHÓA HỌC" : `CHẶNG ${unitIndex + 1}`}</span><h2>{unit.title}{unit.part > 1 ? ` · Phần ${unit.part}` : ""}</h2><Link href={`/courses/${unit.courseId}`}>Chi tiết khóa học <ArrowRight size={12} /></Link></div>
+              {courseStart && <div className={`roadmap-course-gate ${jump ? "can-jump" : ""}`}>{jump ? <button type="button" disabled={Boolean(busy)} onClick={() => requestCheckpoint(jump.node)} aria-label={`${jump.label}: ${unit.title}`}><span className="course-gate-label">HỌC VƯỢT</span><span className="course-gate-disc"><FastForward size={27} fill="currentColor" /></span><small>{jump.label}</small></button> : <div className="course-gate-ready"><Flag size={19} /><span>{unit.nodes[0]?.state === "premium" ? "Khóa học Premium" : "Khóa học đã mở · Sẵn sàng ôn tập"}</span></div>}</div>}
               <details className="roadmap-guide"><summary><BookOpen size={16} /> Hướng dẫn chặng học <ChevronDown size={14} /></summary><p>Học từ mới, xếp câu, nghe mẫu, luyện nói và đọc hiểu trước khi hoàn thành thử thách cuối bài.</p><ul>{unit.nodes.map((node) => <li key={node.id}>{node.description}</li>)}</ul><Link href={`/courses/${unit.courseId}`}>Xem thông tin khóa học <ArrowRight size={14} /></Link></details>
               <ol className="roadmap-track" aria-label={unit.title}>
+                <JourneyTrail count={unit.nodes.length} />
                 {unit.nodes.map((node, index) => {
-                  const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : node.state === "locked" ? LockKeyhole : index === unit.nodes.length - 1 ? Trophy : [Star, BookOpen, Headphones, Mic2, Sparkles][index % 5];
+                  const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : index === unit.nodes.length - 1 ? Trophy : [BookOpen, Headphones, Mic2, Sparkles, Star][index % 5];
                   const label = node.state === "completed" ? "Đã hoàn thành · Ôn lại" : node.state === "skipped" ? "Đã học vượt · Ôn lại" : node.state === "current" ? node.unlockedByCheckpoint ? "Đã mở bằng kiểm tra học vượt" : "Bài tiếp theo" : node.state === "premium" ? "Cần Premium" : "Học bài trước hoặc kiểm tra học vượt ở đầu chặng";
-                  return <li key={node.id} className={`roadmap-stop ${node.state}`} style={{ "--roadmap-bend": `${[0, -42, -68, -22, 38, 65][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
+                  const scene = companionScenes[(sceneOffset + (index === 4 ? 1 : 0)) % companionScenes.length];
+                  return <li key={node.id} className={`roadmap-stop ${node.state}`} style={{ "--roadmap-bend": `${[0, -58, -83, -26, 55, 80][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
                     <div className="roadmap-stop-orbit">{node.state === "current" && <span className="roadmap-start-label">BẮT ĐẦU</span>}
                       <button type="button" className="roadmap-node" disabled={Boolean(busy) || node.state === "locked" || node.state === "premium"} onClick={() => void start(node.id)} aria-label={`Bài ${node.position}: ${node.title}. ${label}`} title={label}>
                         {busy === node.id ? <Loader2 className="spin" size={26} /> : <Icon size={28} strokeWidth={3} />}
+                        {node.state === "locked" && <span className="roadmap-node-lock"><LockKeyhole size={10} /></span>}
                       </button>
                     </div>
                     <div className="roadmap-stop-copy"><small>BÀI {node.position} · {label}</small><strong>{node.title}</strong><span>{node.description}</span></div>
+                    {(index === 1 || index === 4) && <div className={`roadmap-companion ${index === 1 ? "right" : "left"}`}><JourneyMascot decorative pose={node.state === "completed" ? "celebrate" : scene.pose} /><span>{node.state === "completed" ? "Giỏi lắm, bạn đã làm được!" : scene.caption}</span></div>}
                   </li>;
                 })}
               </ol>
-              <div className="roadmap-unit-finish"><Flag size={18} /><span>{unit.nodes.every((node) => node.state === "completed") ? "Đã chinh phục chặng này!" : "Từng bài nhỏ, một bước tiến lớn."}</span></div>
-            </div>)}
-          </div>}
+              <div className="roadmap-unit-finish"><span className="journey-chest"><JourneyChest /></span><span>{unit.nodes.every((node) => node.state === "completed") ? "Đã chinh phục chặng này!" : "Từng bài nhỏ, một bước tiến lớn."}</span></div>
+            </div>; })}
+          </div>
         </section>; })}
       </div>
       <aside className="roadmap-sidebar">
+        <Card className="roadmap-mascot-card"><JourneyMascot pose={data.completed > 0 ? "celebrate" : "wave"} /><div><span>BẠN ĐỒNG HÀNH CỦA BẠN</span><h2>Chào bạn, mình là Cú Mây!</h2><p>Cùng mình khám phá một điều mới mỗi ngày nhé.</p></div></Card>
         <Card className="roadmap-next-card"><span className="eyebrow"><Target size={15} /> BƯỚC TIẾP THEO</span><h2>{data.current ? data.current.title : data.completed + data.skipped === data.total ? "Bạn đã đi hết hành trình!" : "Khám phá thêm bài học"}</h2><p>{data.current ? data.current.description : "Ôn lại những bài đã học hoặc khám phá thêm nội dung trong thư viện."}</p>
           {data.current && <Button className="w-full" disabled={Boolean(busy)} onClick={() => void start(data.current!.id)}>{busy ? <Loader2 size={17} className="spin" /> : <Star size={17} />} {signedIn ? "Tiếp tục hành trình" : "Đăng nhập để bắt đầu"}</Button>}
         </Card>
@@ -102,7 +122,13 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
   </>;
 }
 
-function CheckpointOffer({ target, disabled, onRequest }: { target?: { id: string; title: string; state: string }; disabled: boolean; onRequest: (target: CheckpointDestination) => void }) {
-  if (!target || target.state !== "locked") return null;
-  return <div className="roadmap-checkpoint-offer"><span className="checkpoint-offer-icon"><FastForward size={22} /></span><div><strong>Đã sẵn sàng cho chặng này?</strong><p>Kiểm tra kiến thức, đạt 80% để mở chặng mới.</p></div><Button variant="outline" size="sm" disabled={disabled} onClick={() => onRequest(target)}><FastForward size={15} /> Học vượt tới đây</Button></div>;
+function JourneyTrail({ count }: { count: number }) {
+  const bends = [0, -58, -83, -26, 55, 80];
+  let path = "M200 65";
+  for (let index = 1; index < count; index++) {
+    const previous = 200 + bends[(index - 1) % bends.length], next = 200 + bends[index % bends.length];
+    const y = 65 + index * 150;
+    path += ` C${previous} ${y - 70} ${next} ${y - 80} ${next} ${y}`;
+  }
+  return <li className="journey-trail-decoration" aria-hidden="true"><svg viewBox={`0 0 400 ${count * 150}`} preserveAspectRatio="none"><path className="trail-shadow" d={path} /><path className="trail-stitches" d={path} /></svg></li>;
 }

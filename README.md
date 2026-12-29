@@ -2,6 +2,18 @@
 
 MVP học tiếng Anh cho người Việt, chạy bằng **Next.js 16, React 19, TypeScript strict, Tailwind CSS 4, các primitive shadcn/Radix, Prisma và PostgreSQL thật**. Mã nguồn được chia theo component, service và API; không dùng localStorage làm cơ sở dữ liệu học tập.
 
+## Nhắc học cùng Cú Mây
+
+Lần đầu vào khu vực học sau khi đăng nhập trên trình duyệt hỗ trợ Web Push, Cú Mây hỏi người học có muốn bật thông báo. Chọn **Bật thông báo** để cấp quyền hoặc **Để sau** để bỏ qua. Trong **Cài đặt → Thói quen học tập**, có thể bật lại, thay đổi giờ nhắc và tắt thông báo trên thiết bị. Nếu đã chặn quyền, hãy cho phép thông báo trong cài đặt trang web của trình duyệt trước. Trên máy dùng chung, tắt thông báo thiết bị trước khi đăng xuất vì đăng ký này vẫn hoạt động sau khi thoát tài khoản.
+
+Khi triển khai lần đầu, chạy `pnpm db:migrate`, tạo cặp khóa bằng `node scripts/init-reminders.mjs` nếu chưa có, đặt `VAPID_SUBJECT` thành địa chỉ liên hệ dạng `mailto:` và giữ khóa trong môi trường máy chủ. Chạy trên HTTPS hoặc localhost. Docker Compose bật `STUDY_REMINDER_WORKER=true` cho máy chủ Node chạy liên tục. Mỗi 30 giây máy chủ kiểm tra các thiết bị đến giờ, bỏ qua người đã học và chỉ thử gửi tự động một lần mỗi ngày trên mỗi thiết bị. Nếu dùng serverless, cần máy chạy lịch riêng để gọi `dispatchReminders`. Khi mở web, người học vẫn thấy lời nhắc trong ứng dụng dù chưa đăng ký Web Push.
+
+### Email nhắc học
+
+Trong phần Thói quen học tập, chọn **Nhận email nhắc học từ Cú Mây** và lưu. Email mặc định tắt, sử dụng cùng giờ Việt Nam với Web Push và có thể bật độc lập. Máy chủ dùng SMTP hiện có và nhúng ảnh PNG trong thư. Đặt `NEXTAUTH_URL` thành địa chỉ công khai khi triển khai để các liên kết học và tắt email hoạt động ngoài máy chủ.
+
+Áp dụng migration `20261229000000_email_reminders`. Bộ hẹn giờ Docker chạy khi có `SMTP_HOST` và `SMTP_FROM`. Mỗi tài khoản được thử gửi tối đa một lần mỗi ngày, kể cả khi SMTP báo lỗi. Lệnh `pnpm exec tsx scripts/integration-email-reminders.ts` dùng PostgreSQL cục bộ và dựng thư trong bộ nhớ.
+
 ## Chạy ngay trên máy hiện tại
 
 Yêu cầu Node.js 22.13+ hoặc 24, pnpm 11 và PostgreSQL chạy thường trực ở `localhost:5432`.
@@ -182,6 +194,10 @@ Kiểm thử: `pnpm test`, `pnpm typecheck`, `pnpm test:languages:http` (cần s
 `pnpm test:chinese:courses:http` kiểm tra riêng 10 khóa mới: Free đăng ký học được, đủ nội dung tham chiếu, không lộ đáp án trước khi nộp, lưu bước/tiếp tục bài và hoàn thành quiz. Cũng chỉ dùng server/DB localhost và dọn tài khoản tạm sau khi chạy.
 
 ## Roadmap liên tục và bảng phát âm
+
+Bản đồ hiển thị liên tục các cấp độ với đường đi uốn lượn, icon hoạt động và linh vật **Cú Mây — cú tím đeo khăn xanh**. Mây là SVG riêng của website, có 8 biểu cảm: vẫy chào, đọc sách, ăn mừng, suy nghĩ, nháy mắt, cổ vũ, nghỉ ngơi và ngạc nhiên. Biểu cảm thay đổi theo chặng học và tiến độ; chuyển động tôn trọng thiết lập giảm chuyển động. Bộ hình SVG và PNG nền trong suốt dùng chung cho web/fanpage nằm tại `public/brand/owl-may/`, xem tại `/brand/owl-may/index.html`. Chạy `pnpm exec tsx scripts/export-mascot.ts` để xuất lại từ component gốc khi cập nhật thiết kế (dùng Sharp đi kèm Next.js).
+
+Nút học vượt nằm ngay đầu từng khóa trên bản đồ và trang chi tiết khóa: khóa đang học cho kiểm tra để chuyển sang khóa kế tiếp; khóa phía trước cho kiểm tra để bắt đầu tại khóa đó. Ở khóa cuối, nút ghi rõ **Học vượt tới bài cuối**. Các trạng thái hoàn thành, học vượt, bài hiện tại và quyền Premium vẫn lấy từ máy chủ.
 
 **Khóa học → Lộ trình liên tục** và **Lộ trình của tôi** dùng chung bản đồ bài học: tiếng Anh chia A1–C2; tiếng Trung chia nhập môn, giao tiếp cơ bản/trung cấp và các bộ luyện HSK 1–5. Chỉ bài đã xuất bản mới được tính vào tiến độ; chặng chưa có nội dung hiện trạng thái đang bổ sung. Roadmap nối các khóa theo thứ tự, lưu nguyên ID/tiến độ bài cũ, cho ôn lại bài đã xong và tự đăng ký khóa chứa bài kế tiếp. Bài Premium không chặn các bài miễn phí phía sau. Thư viện khóa học vẫn có tab riêng để khám phá độc lập.
 

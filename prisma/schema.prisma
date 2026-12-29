@@ -40,6 +40,7 @@ model User {
   studySessions StudySession[]
   dailyGoals DailyGoal[]
   notifications Notification[]
+  reminderDevices ReminderDevice[]
   favorites Favorite[]
   notes Note[]
   subscription Subscription?
@@ -80,6 +81,8 @@ model Profile {
   dailyMinutes Int @default(20)
   reminderTime String @default("20:00")
   notificationsEnabled Boolean @default(true)
+  emailReminders Boolean @default(false)
+  emailReminderDate String @default("")
   publicLeaderboard Boolean @default(false)
   language String @default("vi")
   targetLanguage String @default("en")
@@ -411,6 +414,15 @@ model DailyGoal {
   xp Int @default(0)
   user User @relation(fields:[userId], references:[id], onDelete:Cascade)
   @@unique([userId,date])
+}
+model ReminderDevice {
+  endpoint String @id
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  auth String
+  p256dh String
+  sentDate String @default("")
+  @@index([userId])
 }
 model Notification {
   id String @id @default(cuid())
