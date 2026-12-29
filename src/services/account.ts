@@ -78,7 +78,7 @@ export async function register(request: Request) {
         subscription: { create: {} },
         notifications: {
           create: {
-            title: "Chào mừng đến với EnglishMaster",
+            title: "Chào mừng đến với Study To Master",
             body: "Hãy bắt đầu bằng một mục tiêu nhỏ và bài kiểm tra trình độ.",
             type: "welcome",
             href: "/onboarding",
@@ -155,7 +155,7 @@ export async function forgotPassword(request: Request) {
       await transport.sendMail({
         from: process.env.SMTP_FROM,
         to: email,
-        subject: "Đặt lại mật khẩu EnglishMaster",
+        subject: "Đặt lại mật khẩu Study To Master",
         text: `Mở liên kết sau để đặt lại mật khẩu trong 30 phút: ${origin}/reset-password?token=${token}\nNếu bạn không yêu cầu, hãy bỏ qua email này.`,
       });
     }

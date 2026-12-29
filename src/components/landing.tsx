@@ -29,7 +29,7 @@ import { useData } from "@/hooks/use-data";
 import { CourseCard, type CourseRecord } from "@/components/course/courses";
 import { Skeleton } from "@/components/ui/card";
 import { Badge } from "@/components/ui/card";
-export function Landing() {
+export function Landing({ languages }: { languages: string[] }) {
   const { data: courses } = useData<CourseRecord[]>("/courses");
   return (
     <>
@@ -42,16 +42,16 @@ export function Landing() {
               HƠN
             </span>
             <h1>
-              Chinh phục
+              Khám phá
               <br />
-              tiếng Anh
+              tri thức
               <br />
               <span>mỗi ngày.</span>
               <span className="hero-spark">✦</span>
             </h1>
             <p>
-              Học từ vựng, ngữ pháp, phát âm và giao tiếp với lộ trình cá nhân
-              hóa bằng AI. Từng bước nhỏ, tiến bộ lớn.
+              Chọn một trong {languages.length} ngôn ngữ và bắt đầu từ trình độ
+              của bạn. Cùng Cú Mây luyện nghe, nói, đọc, viết qua từng bài học ngắn.
             </p>
             <div className="hero-ctas">
               <Button size="lg" asChild>
@@ -244,7 +244,7 @@ export function Landing() {
               [
                 Headphones,
                 "Nghe & phát âm",
-                "Lắng nghe, đọc theo và làm quen với nhịp điệu tiếng Anh.",
+                "Lắng nghe, đọc theo và làm quen với nhịp điệu của ngôn ngữ bạn chọn.",
                 "listening",
                 "orange",
               ],
@@ -380,7 +380,7 @@ export function Landing() {
                 <Sparkles />
               </span>
               <div>
-                <strong>EnglishMaster AI</strong>
+                <strong>Study To Master AI</strong>
                 <span>Coffee shop · Beginner</span>
               </div>
             </div>
@@ -404,6 +404,14 @@ export function Landing() {
             <h2>Bắt đầu thật đơn giản</h2>
           </div>
           {[
+            [
+              "Tôi có thể học những ngôn ngữ nào?",
+              `Study To Master hiện hỗ trợ ${languages.length} ngôn ngữ gồm ${languages.map((name) => name.replace(/^Tiếng /, "tiếng ")).join(", ")}.`,
+            ],
+            [
+              "Study To Master có môn Toán chưa?",
+              "Hiện bạn có thể học ngoại ngữ. Toán là một trong những môn Study To Master dự kiến bổ sung trong tương lai.",
+            ],
             [
               "Tôi mất gốc tiếng Anh, có học được không?",
               "Có. Bài kiểm tra đầu vào sẽ xác định điểm xuất phát. Khóa A1 hướng dẫn từ những câu chào hỏi và tình huống quen thuộc.",

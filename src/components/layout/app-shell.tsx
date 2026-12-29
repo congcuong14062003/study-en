@@ -165,7 +165,7 @@ export function AppShell({
               {premiumSalesOpen && <div className="sidebar-upgrade">
                 <Crown size={24} />
                 <h4>Mở khóa tiềm năng của bạn</h4>
-                <p>Học sâu hơn cùng EnglishMaster Premium.</p>
+                <p>Học sâu hơn cùng Study To Master Premium.</p>
                 <Button asChild>
                   <Link href="/pricing">
                     Khám phá Premium <ArrowUpRight size={13} />

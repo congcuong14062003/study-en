@@ -18,7 +18,7 @@ export async function sendBillingReviewEmail(input: {
   await transport.sendMail({
     from,
     to: billingAdminEmail(),
-    subject: `EnglishMaster: đơn Premium chờ duyệt ${input.providerId}`,
+    subject: `Study To Master: đơn Premium chờ duyệt ${input.providerId}`,
     text: [
       "Có học viên báo đã chuyển khoản cho đơn Premium.",
       `Mã đơn: ${input.providerId}`,

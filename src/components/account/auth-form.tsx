@@ -150,7 +150,7 @@ export function AuthForm({
         <div>
           <span className="eyebrow">A LITTLE EVERY DAY. A LONG WAY TO GO.</span>
           <h1>
-            Tiếng Anh tốt hơn.
+            Học thêm điều mới.
             <br />
             <span>Thế giới rộng hơn.</span>
           </h1>
@@ -180,7 +180,7 @@ export function AuthForm({
             <span>Bước đầu tiên luôn bắt đầu từ bạn.</span>
           </div>
         </div>
-        <small>© EnglishMaster · Made for your next chapter.</small>
+        <small>© Study To Master · Made for your next chapter.</small>
       </div>
       <div className="auth-form-panel">
         <div className="auth-top">
@@ -198,7 +198,7 @@ export function AuthForm({
             {register
               ? "Tạo tài khoản miễn phí và tìm lộ trình phù hợp với bạn."
               : login
-                ? "Tiếp tục hành trình tiếng Anh của bạn hôm nay."
+                ? "Tiếp tục hành trình học tập của bạn hôm nay."
                 : "Chúng tôi sẽ giúp bạn trở lại hành trình học tập."}
           </p>
           {redirectError && !error && (

@@ -87,7 +87,7 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
             <h1>{u.name}</h1>
             <p>
               {u.profile?.bio ||
-                "Mỗi ngày một chút tiếng Anh, tự tin thêm một bước."}
+                "Mỗi ngày học một chút, tự tin thêm một bước."}
             </p>
             <span className="field-help">
               Việt Nam · Mục tiêu {u.profile?.goal}
@@ -227,7 +227,7 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
               name="bio"
               defaultValue={u.profile?.bio || ""}
               maxLength={500}
-              placeholder="Bạn đang học tiếng Anh vì điều gì?"
+              placeholder="Bạn đang học vì điều gì?"
             />
           </div>
         </Card>
@@ -252,8 +252,7 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
             ))}
           </div>
           <p className="field-help mt-4">
-            Giao diện hiện tại: Tiếng Việt. Nội dung học bằng tiếng Anh có giải
-            thích tiếng Việt.
+            Giao diện và phần giải thích bài học sử dụng tiếng Việt.
           </p>
         </Card>
         <Card className="section-card">

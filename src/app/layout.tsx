@@ -14,17 +14,19 @@ import "./learning-journey.css";
 import "./journey-world.css";
 import { Providers } from "@/components/providers";
 import { Analytics } from "@vercel/analytics/next";
+import { siteDescription, siteName, siteTitle } from "@/lib/site";
 export const metadata: Metadata = {
+  applicationName: siteName,
   metadataBase: new URL(process.env.NEXTAUTH_URL || "http://localhost:3000"),
   title: {
-    default: "EnglishMaster — Chinh phục tiếng Anh mỗi ngày",
-    template: "%s | EnglishMaster",
+    default: siteTitle,
+    template: `%s | ${siteName}`,
   },
-  description:
-    "Học tiếng Anh theo lộ trình của bạn. Từ vựng, ngữ pháp, nghe, nói, đọc, viết và AI Tutor dành cho người Việt.",
+  description: siteDescription,
   openGraph: {
-    title: "EnglishMaster",
-    description: "Chinh phục tiếng Anh mỗi ngày",
+    siteName,
+    title: siteTitle,
+    description: siteDescription,
     locale: "vi_VN",
     type: "website",
   },

@@ -96,7 +96,7 @@ const templates: Record<string, Row> = {
     category: "Giao tiếp",
     description: "",
     duration: "4 tuần",
-    instructor: "EnglishMaster",
+    instructor: "Study To Master",
     outcomes: [],
     color: "blue",
     published: false,
@@ -394,7 +394,7 @@ export function AdminDashboard({
       <>
         <PageHeading
           title={titles[section] || titles.dashboard}
-          description="Dữ liệu vận hành từ hệ thống EnglishMaster."
+          description="Dữ liệu vận hành từ hệ thống Study To Master."
         >
           <Badge>
             <Shield size={13} /> ADMIN

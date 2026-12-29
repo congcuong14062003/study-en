@@ -812,7 +812,7 @@ async function mutate(request: Request, { params }: Context) {
         data = await db.note.create({
           data: {
             userId: user.id,
-            title: "Quan tâm EnglishMaster Premium",
+            title: "Quan tâm Study To Master Premium",
             content: `Tôi quan tâm gói ${v.period === "yearly" ? "hằng năm" : "hằng tháng"}. Chưa có giao dịch hay thanh toán.`,
             tags: ["premium", "interest"],
           },

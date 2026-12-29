@@ -12,7 +12,7 @@ export default function Page() {
         <div className="section-heading centered">
           <span className="eyebrow">A LITTLE INSPIRATION</span>
           <h1>Góc nhỏ cho những bước tiến lớn.</h1>
-          <p>Những ý tưởng thực tế để học tiếng Anh đều đặn và hiệu quả hơn.</p>
+          <p>Những ý tưởng thực tế để học ngoại ngữ đều đặn và hiệu quả hơn.</p>
         </div>
         <div className="course-grid">
           {blogPosts.map((p, i) => {
@@ -32,7 +32,7 @@ export default function Page() {
                 </div>
                 <div className="course-card-body">
                   <span className="field-help">
-                    {p.minutes} phút đọc · EnglishMaster
+                    {p.minutes} phút đọc · Study To Master
                   </span>
                   <h3>{p.title}</h3>
                   <p>{p.description}</p>

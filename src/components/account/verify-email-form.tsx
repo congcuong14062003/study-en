@@ -82,7 +82,7 @@ export function VerifyEmailForm() {
           <h1>Xác thực email của bạn.</h1>
           <p>Nhập mã 6 chữ số đã được gửi đến hộp thư của bạn.</p>
         </div>
-        <small>© EnglishMaster</small>
+        <small>© Study To Master</small>
       </div>
 
       <div className="auth-form-panel">

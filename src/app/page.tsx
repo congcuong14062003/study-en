@@ -1,12 +1,14 @@
 import { Landing } from "@/components/landing";
+import { siteDescription, siteName } from "@/lib/site";
+import { learningLanguages } from "@/lib/languages";
 export default function HomePage() {
   const data = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "EnglishMaster",
+    name: siteName,
     inLanguage: "vi",
     url: process.env.NEXTAUTH_URL || "http://localhost:3000",
-    description: "Nền tảng học tiếng Anh cho người Việt",
+    description: siteDescription,
   };
   return (
     <>
@@ -16,7 +18,7 @@ export default function HomePage() {
           __html: JSON.stringify(data).replace(/</g, "\\u003c"),
         }}
       />
-      <Landing />
+      <Landing languages={Object.values(learningLanguages).map(({ name }) => name)} />
     </>
   );
 }

@@ -304,7 +304,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
               <Sparkles size={22} />
             </span>
             <div>
-              <h3>EnglishMaster AI</h3>
+              <h3>Study To Master AI</h3>
               <p>
                 {scenario} · {difficulty}
               </p>

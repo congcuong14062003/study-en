@@ -43,7 +43,7 @@ export function Footer() {
       </div>
       <div className="container footer-bottom">
         <span>
-          © {new Date().getFullYear()} EnglishMaster. Learn a little. Grow a
+          © {new Date().getFullYear()} Study To Master. Learn a little. Grow a
           lot.
         </span>
         <span>Tiếng Việt · Việt Nam</span>
