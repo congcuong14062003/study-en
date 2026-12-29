@@ -16,6 +16,8 @@ Trong phần Thói quen học tập, chọn **Nhận email nhắc học từ Cú
 
 ### Lịch production trên Vercel Hobby
 
+Khi tab học đang hiển thị, ứng dụng kiểm tra mỗi phút và sau khi lưu cài đặt. Nếu email của tài khoản đang đăng nhập đã đến hạn, máy chủ gửi bù với cùng cơ chế chống trùng của lịch tự động. Khi đóng tab, việc gửi phụ thuộc vào lịch GitHub Actions và có thể chậm hơn 5 phút.
+
 1. Tạo khóa riêng bằng `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Lưu cùng giá trị `CRON_SECRET` ở Vercel Production và GitHub → Settings → Secrets and variables → Actions → Secrets. Giữ `STUDY_REMINDER_WORKER` tắt trên Vercel.
 2. Deploy nhánh mặc định với cấu hình mới. Kiểm tra địa chỉ trong `.github/workflows/reminders.yml` đúng domain production, không chuyển hướng. Đặt repository variable `REMINDERS_ENABLED=true` trong Actions → Variables để bật lịch. Kiểm tra hạn mức Actions trước khi bật cho kho riêng tư.
 3. Workflow Study reminders gọi `GET /api/cron/reminders` với Bearer token mỗi 5 phút theo lịch, có thể trễ khi GitHub bận. Chạy thủ công dùng POST để kiểm tra SMTP và ảnh, không gửi thư hoặc Web Push. Xem số thư SMTP chấp nhận và số lỗi trong kết quả hoặc tìm `Study reminder run` trong Vercel Logs. Mã 401 báo thiếu hoặc sai khóa, 503 báo thiếu cấu hình SMTP hoặc có lỗi xử lý.

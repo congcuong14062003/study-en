@@ -26,6 +26,7 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingIncludes: {
     "/api/cron/reminders": ["./public/brand/owl-may/*.png"],
+    "/api/\\[...path\\]": ["./public/brand/owl-may/*.png"],
   },
   poweredByHeader: false,
   env: {

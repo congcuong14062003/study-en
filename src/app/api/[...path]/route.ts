@@ -1,5 +1,7 @@
 import { manageReminder, publicKey } from "@/services/reminder-push";
-import { ensureDailyReminder } from "@/services/reminders";
+import { after } from "next/server";
+import { ensureDailyReminder, reminderClock } from "@/services/reminders";
+import { dispatchReminderEmails } from "@/services/reminder-email";
 import { compareTranscript } from "@/services/speech";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -350,6 +352,20 @@ export async function GET(request: Request, { params }: Context) {
         break;
       case "reminders": {
         const user = await requireUser();
+        const now = new Date();
+        const today = studyDate(now);
+        const profile = user.profile;
+        // The signed-in app checks this endpoint every minute. Reuse the cron
+        // lease and limit catch-up to the current account, even for email-only users.
+        if (profile?.emailReminders && profile.emailReminderDate < today &&
+            user.progress?.lastStudyDate !== today && profile.reminderTime <= reminderClock(now) &&
+            (!profile.emailRetryAt || profile.emailRetryAt <= now) &&
+            process.env.SMTP_HOST && process.env.SMTP_FROM) {
+          after(async () => {
+            const stats = await dispatchReminderEmails(new Date(), undefined, user.id);
+            if (stats.sent || stats.failed) console.info("Study reminder catch-up", stats);
+          });
+        }
         data = { publicKey: publicKey(), enabled: !!user.profile?.notificationsEnabled, reminder: await ensureDailyReminder(user.id) ?? null };
         break;
       }
