@@ -12,6 +12,22 @@ import {
 } from "@/lib/reading-glossary";
 import { api } from "@/lib/utils";
 import { speak } from "./audio-player";
+import { useLearningLanguage } from "./language-switcher";
+import { speechLanguage } from "@/lib/languages";
+
+function translatedChoice(option: string) {
+  return /[ăâđêôơưạ-ỹ]/iu.test(option) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(option);
+}
+
+// The word inside a choice handles its own click. Read the full choice when
+// the learner activates the surrounding tile or selects it with the keyboard.
+export function useOptionSpeech() {
+  const language = useLearningLanguage();
+  return (event: React.MouseEvent, option: string) => {
+    if (event.defaultPrevented || !/\p{L}/u.test(option)) return;
+    speak(option, translatedChoice(option) ? "vi-VN" : speechLanguage(option, language), 0.9);
+  };
+}
 
 const automaticGlosses = new Map<string, { meaning: string; expiresAt: number }>();
 const pendingGlosses = new Map<string, Promise<string>>();
@@ -77,6 +93,8 @@ function ReadingWord({
   vocabularyReady: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const language = useLearningLanguage();
+  const locale = speechLanguage(token, language);
   const [automaticMeaning, setAutomaticMeaning] = useState<string | null>(null);
   const [lookupState, setLookupState] = useState<"idle" | "loading" | "error">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,7 +120,7 @@ function ReadingWord({
   function scheduleSpeech() {
     clearTimer();
     timer.current = setTimeout(() => {
-      speak(token);
+      speak(token, locale);
       timer.current = null;
     }, 300);
   }
@@ -135,7 +153,7 @@ function ReadingWord({
             // while allowing the surrounding answer button to receive the click.
             event.preventDefault();
             clearTimer();
-            speak(token);
+            speak(token, locale, 0.9);
             if (lookupState === "error") setLookupState("idle");
             if (entry && onSelect) {
               setOpen(false);
@@ -196,6 +214,7 @@ export function InteractiveReadingText({
     });
   }, [text]);
 
+  if (insideButton && translatedChoice(text)) return <span lang="vi">{text}</span>;
   return (
     <Tooltip.Provider delayDuration={0}>
       {parts.map(({ part, context }, index) =>

@@ -51,7 +51,7 @@ test("roadmap start enrolls the next course, rejects future and foreign lessons,
   const tx = {
     $queryRaw: async () => [],
     course: { findMany: async () => [course("english-a1", "A1"), course("english-a2", "A2")] },
-    lessonProgress: { findMany: async () => [{ lessonId: "english-a1-1" }, { lessonId: "english-a1-2" }] },
+    lessonProgress: { findMany: async () => [{ lessonId: "english-a1-1", completed: true }, { lessonId: "english-a1-2", completed: true }] },
     user: { findUnique: async () => ({ role: "USER", subscription: null }) },
     quizAttempt: { findMany: async () => [] },
     courseEnrollment: { upsert: async (input: unknown) => { enrollments.push(input); } },

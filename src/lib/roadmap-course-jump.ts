@@ -4,7 +4,7 @@ export function courseJumpDestination(roadmap: LearningRoadmap, courseId: string
   const nodes = roadmap.stages.flatMap((stage) => stage.units.flatMap((unit) => unit.nodes));
   const own = nodes.filter((node) => node.courseId === courseId);
   if (!own.length) return null;
-  // At a locked course, test into it. At the current course, test its material and continue past it.
+  // Enter a locked course or move past the current course.
   if (own[0].state === "locked") return { node: own[0], label: "Học vượt tới khóa này" };
   if (!own.some((node) => node.state === "current")) return null;
   const next = nodes[nodes.indexOf(own[own.length - 1]) + 1];

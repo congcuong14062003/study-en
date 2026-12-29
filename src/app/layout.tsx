@@ -12,6 +12,7 @@ import "@fontsource/plus-jakarta-sans/latin-800.css";
 import "./globals.css";
 import "./learning-journey.css";
 import "./journey-world.css";
+import "./lesson-room.css";
 import { Providers } from "@/components/providers";
 import { Analytics } from "@vercel/analytics/next";
 import { siteDescription, siteName, siteTitle } from "@/lib/site";

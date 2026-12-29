@@ -51,7 +51,6 @@ import { selectLearningLanguage } from "@/services/languages";
 import { learningOverview } from "@/services/learning-overview";
 import { courseCatalogItems } from "@/services/course-catalog";
 import { learningRoadmap, startRoadmapLesson } from "@/services/learning-roadmap";
-import { startRoadmapCheckpoint } from "@/services/roadmap-checkpoints";
 import { pronunciationProgress, startPronunciationPractice } from "@/services/pronunciation";
 type Context = {
   params: Promise<{
@@ -547,12 +546,10 @@ async function mutate(request: Request, { params }: Context) {
     let data: unknown;
     switch (resource) {
       case "roadmap": {
-        if (request.method !== "POST" || !["start", "checkpoint"].includes(id) || action) throw new ApiError("Hành động không hợp lệ.", 405);
+        if (request.method !== "POST" || (id !== "start" && id !== "jump") || action) throw new ApiError("Hành động không hợp lệ.", 405);
         const { lessonId } = z.object({ lessonId: z.string().min(1).max(200).optional() }).parse(raw);
-        if (id === "checkpoint") {
-          if (!lessonId) throw new ApiError("Chọn điểm đến để học vượt.", 400);
-          data = await startRoadmapCheckpoint(user.id, learningLanguage(user.profile?.targetLanguage), lessonId);
-        } else data = await startRoadmapLesson(user.id, learningLanguage(user.profile?.targetLanguage), lessonId);
+        if (id === "jump" && !lessonId) throw new ApiError("Chọn điểm đến để học vượt.", 400);
+        data = await startRoadmapLesson(user.id, learningLanguage(user.profile?.targetLanguage), lessonId, id);
         break;
       }
       case "pronunciation": {

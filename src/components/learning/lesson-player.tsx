@@ -7,7 +7,8 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  CheckCircle2,
+  ChevronDown,
+  X,
   FileText,
   GripVertical,
   Headphones,
@@ -21,8 +22,11 @@ import { toast } from "sonner";
 import { useData } from "@/hooks/use-data";
 import { api } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, Badge } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Card } from "@/components/ui/card";
+import { JourneyMascot, type MascotPose } from "@/components/course/journey-mascot";
+import { learningLanguage, learningLanguages } from "@/lib/languages";
+import { LearningLanguageProvider } from "./language-switcher";
+import { CheckSlot, LessonReaction, type Reaction } from "./lesson-controls";
 import { LoadingSkeleton, ErrorState } from "@/components/ui/states";
 import {
   Dialog,
@@ -37,9 +41,9 @@ import { hasListeningGap, ListeningCloze, MiniWriting, ReadingQuestion, Sentence
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { FavoriteButton } from "./favorite-button";
 import type { LessonData } from "@/services/content";
-function ReviewedMaterial({ previous, children }: { previous?: string | null; children: React.ReactNode }) {
-  return previous ? <details className="reviewed-material">
-    <summary>Ôn lại nội dung đã học · {previous}</summary>
+function ReviewedMaterial({ previous, extra, children }: { previous?: string | null; extra?: string; children: React.ReactNode }) {
+  return previous || extra ? <details className="reviewed-material">
+    <summary>{previous ? `Ôn lại nội dung đã học · ${previous}` : extra}</summary>
     {children}
   </details> : <>{children}</>;
 }
@@ -55,6 +59,14 @@ export function LessonPlayer({ id }: { id: string }) {
     [note, setNote] = useState(false),
     [noteBusy, setNoteBusy] = useState(false),
     [finished, setFinished] = useState(false);
+  const [reaction, react] = useState<Reaction>(null);
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    react(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return () => window.speechSynthesis?.cancel();
+  }, [step]);
   const session = useRef<string | null>(null);
   useEffect(() => {
     if (data) {
@@ -101,6 +113,10 @@ export function LessonPlayer({ id }: { id: string }) {
     };
   }, [id, Boolean(data)]);
   async function next() {
+    if (step < maxStep || finished) {
+      setStep(step + 1);
+      return;
+    }
     setBusy(true);
     try {
       await api(`/lessons/${id}/progress`, {
@@ -170,57 +186,72 @@ export function LessonPlayer({ id }: { id: string }) {
     step === 2 ? !listenWord || Boolean(activityDone[2]) :
     step === 4 ? !readingQuestion || Boolean(activityDone[4]) : true
   );
+  const language = learningLanguage(data.lesson.course.language);
+  const checkInFooter = !canAdvance && [1, 2, 4].includes(step);
+  const poses: MascotPose[] = ["wave", "think", "wink", "encourage", "read", "think"];
+  const prompts = [
+    "Ghép từ với nghĩa tương ứng",
+    "Sắp xếp các từ thành câu",
+    listenWord ? "Điền vào chỗ trống" : "Nghe và đọc theo",
+    "Đọc to câu mẫu",
+    "Đọc và trả lời câu hỏi",
+    "Thử thách cuối bài",
+  ];
+  const tips = [
+    "Chạm vào từ để nghe, rồi chọn nghĩa tiếng Việt.",
+    "Chọn từng từ để nghe. Kéo thả để đổi vị trí.",
+    listenWord ? "Nghe câu rồi chọn hoặc gõ từ còn thiếu." : "Thử nghe lần đầu mà chưa xem lời thoại nhé!",
+    "Nghe Mây đọc mẫu rồi đến lượt bạn nhé!",
+    "Chạm vào từ để nghe cách đọc và xem nghĩa.",
+    "Cùng Mây ôn lại những gì vừa học nhé!",
+  ];
+  const pose = reaction === "correct" ? "celebrate" : reaction === "retry" ? "surprised" : reaction === "pair" ? "encourage" : poses[step];
+  const tip = reaction === "correct" ? "Tuyệt lắm! Bạn làm được rồi!" : reaction === "retry" ? "Gần đúng rồi, mình thử lại nhé!" : reaction === "pair" ? "Đúng rồi! Tìm cặp tiếp theo nào!" : tips[step];
   return (
-    <>
-      <div className="lesson-heading">
-        <div>
-          <Link className="back-link" href="/study-plan">
-            <ArrowLeft size={14} />
-            {data.lesson.course.title}
-          </Link>
-          <Badge className="green">BÀI {data.lesson.order} · 6 HOẠT ĐỘNG</Badge>
-          <h1>{data.lesson.title}</h1>
-          <p>{data.lesson.description}</p>
+    <LearningLanguageProvider value={language}>
+    <LessonReaction.Provider value={react}>
+    <CheckSlot.Provider value={checkInFooter ? slot : null}>
+      <header className="lesson-bar">
+        <Link className="lesson-close" href="/study-plan" aria-label="Thoát về lộ trình"><X size={23} /></Link>
+        <div className="lesson-meter" role="progressbar" aria-label="Tiến độ bài học" aria-valuemin={0} aria-valuemax={6}
+          aria-valuenow={finished ? 6 : Math.max(maxStep, step + Number(Boolean(activityDone[step])))}>
+          {steps.map(({ label }, i) => <span key={label} className={finished || i < maxStep || activityDone[i] ? "filled" : i === step ? "now" : ""} />)}
         </div>
-        <div className="flex-row">
-          <FavoriteButton
-            type="lesson"
-            id={id}
-            title={data.lesson.title}
-            href={`/lessons/${id}`}
-          />
-          <Button variant="outline" size="sm" onClick={() => setNote(true)}>
-            <NotebookPen size={16} />
-            Ghi chú
-          </Button>
+        <span className="lesson-count">{step + 1} / 6</span>
+        <FavoriteButton type="lesson" id={id} title={data.lesson.title} href={`/lessons/${id}`} />
+        <Button variant="ghost" size="icon" aria-label="Ghi chú" title="Ghi chú" onClick={() => setNote(true)}>
+          <NotebookPen size={19} />
+        </Button>
+      </header>
+      <div className="lesson-stage">
+        <details className="lesson-menu" ref={menu}>
+          <summary><span>{learningLanguages[language].name} · Bài {data.lesson.order}</span>
+            <strong>{data.lesson.title}</strong><ChevronDown size={16} /></summary>
+          <div>
+            <Link href={`/courses/${data.lesson.courseId}`}>{data.lesson.course.title}</Link>
+            <p>{data.lesson.description}</p>
+            <nav aria-label="Các phần bài học">
+              {steps.map(({ label, icon: Icon }, i) => (
+                <button key={label} disabled={busy || i > maxStep} aria-current={i === step ? "step" : undefined}
+                  onClick={() => { setStep(i); if (menu.current) menu.current.open = false; }}>
+                  {finished || i < maxStep ? <Check size={16} /> : <Icon size={16} />}{label}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </details>
+        <div className={`lesson-coach ${reaction || ""}`}>
+          <JourneyMascot key={pose} pose={pose} />
+          <div><h1>{prompts[step]}</h1><p role="status">{tip}</p></div>
         </div>
-      </div>
-      <nav className="lesson-stepper" aria-label="Các phần bài học">
-        {steps.map(({ label, icon: Icon }, i) => (
-          <button
-            className={`${i === step ? "active" : ""} ${i < maxStep ? "done" : ""}`}
-            disabled={i > maxStep}
-            onClick={() => setStep(i)}
-            key={label}
-          >
-            <span>{i < maxStep ? <Check size={14} /> : i + 1}</span>
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
-      </nav>
-      <Progress value={((finished ? 6 : step) / 6) * 100} />
-      <div className="lesson-content interactive-lesson">
+      <div className="lesson-tasks" key={step}>
         {step === 0 && (
           <div className="content-narrow">
             <WordMatch words={data.words} onComplete={() => setActivityDone((current) => ({ ...current, 0: true }))} />
             {data.grammar && (
+              <details className="lesson-hint"><summary><FileText size={16} /> Cấu trúc trong bài · {data.grammar.title}<ChevronDown size={16} /></summary>
               <Card className="grammar-bridge">
                 <div>
-                  <Badge>
-                    <FileText size={12} /> CẤU TRÚC TRONG BÀI
-                  </Badge>
-                  <h2>{data.grammar.title}</h2>
                   <p>{data.grammar.description}</p>
                 </div>
                 <div className="grammar-bridge-formula">
@@ -228,7 +259,7 @@ export function LessonPlayer({ id }: { id: string }) {
                     <code key={item}>{item}</code>
                   ))}
                 </div>
-              </Card>
+              </Card></details>
             )}
           </div>
         )}
@@ -240,10 +271,10 @@ export function LessonPlayer({ id }: { id: string }) {
         {step === 2 && (
           <div className="content-narrow">
             {listenWord && (
-              <ListeningCloze word={listenWord} onComplete={() => setActivityDone((current) => ({ ...current, 2: true }))} />
+              <ListeningCloze word={listenWord} words={data.words} onComplete={() => setActivityDone((current) => ({ ...current, 2: true }))} />
             )}
             {data.listening ? (
-              <ReviewedMaterial previous={data.reviewedMaterial.listening}>
+              <ReviewedMaterial previous={data.reviewedMaterial.listening} extra={listenWord ? "Nghe thêm · " + data.listening.title : undefined}>
               <Card className="section-card lesson-skill-card">
                 <div className="skill-tip">
                   <Headphones size={18} />
@@ -261,7 +292,7 @@ export function LessonPlayer({ id }: { id: string }) {
                 {data.listening.pinyin && <p className="pinyin-support" lang="zh-Latn">Pinyin: {data.listening.pinyin}</p>}
               </Card>
               </ReviewedMaterial>
-            ) : (
+            ) : !listenWord && (
               <Card className="activity-card activity-empty">
                 <Headphones size={35} />
                 <h2>Bài này chưa có đoạn nghe riêng</h2>
@@ -301,6 +332,7 @@ export function LessonPlayer({ id }: { id: string }) {
               returnHref="/study-plan"
               onComplete={async (result) => {
                 setFinished(result.passed);
+                react(result.passed ? "correct" : "retry");
                 if (session.current) {
                   await api("/study/finish", {
                     method: "POST",
@@ -313,16 +345,18 @@ export function LessonPlayer({ id }: { id: string }) {
           </div>
         )}
       </div>
-      <div className="lesson-bottom">
+      </div>
+      <footer className={`lesson-dock ${reaction || ""}`}><div>
         <Button
           variant="outline"
-          disabled={step === 0}
+          disabled={busy || step === 0}
+          aria-label="Phần trước"
           onClick={() => setStep(step - 1)}
         >
-          <ArrowLeft size={15} /> Phần trước
+          <ArrowLeft size={15} /> <span>Phần trước</span>
         </Button>
         <span>
-          {finished ? "Đã hoàn thành bài học" : `Hoạt động ${step + 1} trên 6`}
+          {finished ? "Đã hoàn thành bài học" : steps[step].label}
         </span>
         {step < 5 ? (
           <div className="lesson-next-actions">
@@ -331,16 +365,16 @@ export function LessonPlayer({ id }: { id: string }) {
                 {step === 2 ? "Không nghe được" : "Để sau"}
               </Button>
             )}
-            <Button onClick={next} disabled={busy || !canAdvance}>
+            {checkInFooter ? <div className="lesson-check-slot" ref={setSlot} /> : <Button onClick={next} disabled={busy || !canAdvance}>
               {busy ? (
                 <Loader2 className="spin" size={16} />
-              ) : skippable ? (
+              ) : step === 3 ? (
                 "Đã luyện xong"
               ) : (
                 "Tiếp tục"
               )}
               <ArrowRight size={16} />
-            </Button>
+            </Button>}
           </div>
         ) : finished ? (
           <Button disabled={busy} onClick={() => void continueRoadmap()}>
@@ -351,7 +385,7 @@ export function LessonPlayer({ id }: { id: string }) {
             <Link href="/study-plan">Về bản đồ học</Link>
           </Button>
         )}
-      </div>
+      </div></footer>
       <Dialog open={note} onOpenChange={setNote}>
         <DialogContent>
           <DialogTitle>Lưu một điều đáng nhớ</DialogTitle>
@@ -386,6 +420,8 @@ export function LessonPlayer({ id }: { id: string }) {
           </form>
         </DialogContent>
       </Dialog>
-    </>
+    </CheckSlot.Provider>
+    </LessonReaction.Provider>
+    </LearningLanguageProvider>
   );
 }

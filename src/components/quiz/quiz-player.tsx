@@ -20,7 +20,7 @@ import { api } from "@/lib/utils";
 import { LoadingSkeleton, ErrorState } from "@/components/ui/states";
 import { PageHeading } from "@/components/dashboard/dashboard";
 import { AudioPlayer } from "@/components/learning/audio-player";
-import { InteractiveReadingText } from "@/components/learning/interactive-reading-text";
+import { InteractiveReadingText, useOptionSpeech } from "@/components/learning/interactive-reading-text";
 import type { GlossaryEntry } from "@/lib/reading-glossary";
 import type { PublicQuiz } from "@/services/content";
 import { ROADMAP_CHECKPOINT_KIND } from "@/lib/roadmap-checkpoint";
@@ -93,6 +93,7 @@ export function QuizPlayer({
   const { data: vocabulary, loading: vocabularyLoading } = useData<GlossaryEntry[]>("/vocabulary?glossary=1");
   const glossary = vocabulary || [];
   const q = quiz.questions[index];
+  const speakOption = useOptionSpeech();
   async function submit() {
     setBusy(true);
     setError("");
@@ -242,7 +243,10 @@ export function QuizPlayer({
             <button
               key={i}
               className={`quiz-option ${answers[q.id] === i ? "selected" : ""}`}
-              onClick={() => setAnswers({ ...answers, [q.id]: i })}
+              onClick={(event) => {
+                if (quiz.kind === "lesson") speakOption(event, option);
+                setAnswers({ ...answers, [q.id]: i });
+              }}
               aria-pressed={answers[q.id] === i}
             >
               <span className="quiz-option-label">{String.fromCharCode(65 + i)}</span>

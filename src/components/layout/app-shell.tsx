@@ -118,6 +118,13 @@ export function AppShell({
       ))}
     </nav>
   );
+  if (pathname.startsWith("/lessons/")) {
+    return <LearningLanguageProvider value={language}>
+      {user && <PaymentWatcher userId={user.id} />}
+      <main id="main-content" className="lesson-room">{children}</main>
+      <SearchModal open={search} onOpenChange={setSearch} />
+    </LearningLanguageProvider>;
+  }
   const accountLabel = user
     ? learningLevel(language, user.profile?.level) +
       " · Tài khoản " +

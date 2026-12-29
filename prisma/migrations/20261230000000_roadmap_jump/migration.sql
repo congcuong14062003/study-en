@@ -1,0 +1,1 @@
+ALTER TABLE "LessonProgress" ADD COLUMN IF NOT EXISTS "jumpTarget" BOOLEAN NOT NULL DEFAULT false;

@@ -31,8 +31,8 @@ async function main() {
   try {
     await request("roadmap", "GET", undefined, 200, false);
     await request("roadmap/start", "POST", {}, 401, false);
-    await request("roadmap/checkpoint", "POST", { lessonId: "a2-1" }, 401, false);
-    await request("roadmap/checkpoint", "POST", {}, 400);
+    await request("roadmap/jump", "POST", { lessonId: "a2-1" }, 401, false);
+    await request("roadmap/jump", "POST", {}, 400);
     await request("pronunciation", "GET", undefined, 401, false);
     await request("pronunciation/practice", "POST", { groupId: "zh-tones", batch: 0 }, 401, false);
     for (const language of ["en", "zh"] as const) {
@@ -61,23 +61,24 @@ async function main() {
       assert.ok(await db.courseEnrollment.findUnique({ where: { userId_courseId: { userId: user.id, courseId: advanced.current.courseId } } }));
       await request("roadmap/start", "POST", { lessonId: "foreign-lesson" }, 404);
 
-      // A failed check must leave the current node alone; 80% must unlock without completing skipped lessons.
       const jumpStage = advanced.stages.find((stage) => stage.total > 0 && stage.units[0]?.nodes[0]?.state === "locked");
       assert.ok(jumpStage);
       const target = jumpStage.units[0].nodes[0];
-      const checkpoint = await request("roadmap/checkpoint", "POST", { lessonId: target.id });
-      assert.ok(checkpoint.questions.length >= 3 && checkpoint.questions.length <= 10);
-      assert.ok(checkpoint.questions.every((question: Record<string, unknown>) => question.correctAnswer === undefined));
-      const snapshot = await db.question.findMany({ where: { id: { in: checkpoint.questions.map((question: { id: string }) => question.id) } } });
-      const failingAnswers = snapshot.map((question, index) => ({ questionId: question.id, selected: index < Math.floor(snapshot.length * 0.7) ? question.correctAnswer : (question.correctAnswer + 1) % question.options.length }));
-      const failed = await request("quiz/submit", "POST", { quizId: checkpoint.id, answers: failingAnswers });
-      assert.equal(failed.passed, false);
-      assert.equal(failed.xp, 0);
-      assert.equal((await request("roadmap")).current.id, advanced.current.id);
-      const passingAnswers = snapshot.map((question, index) => ({ questionId: question.id, selected: index < Math.ceil(snapshot.length * 0.8) ? question.correctAnswer : (question.correctAnswer + 1) % question.options.length }));
-      const passed = await request("quiz/submit", "POST", { quizId: checkpoint.id, answers: passingAnswers });
-      assert.equal(passed.passed, true);
-      assert.equal(passed.xp, 0);
+      const quizCount = await db.quizAttempt.count({ where: { userId: user.id } });
+      const progressBefore = await db.userProgress.findUniqueOrThrow({ where: { userId: user.id } });
+      const partial = await db.lessonProgress.create({ data: { userId: user.id, lessonId: target.id, step: 2 } });
+      await request("roadmap/jump", "POST", { lessonId: "foreign-lesson" }, 404);
+      const middle = jumpStage.units[0].nodes[1];
+      if (middle?.state === "locked") await request("roadmap/jump", "POST", { lessonId: middle.id }, 409);
+      const premium = nodes.find(node => node.state === "premium");
+      if (premium) await request("roadmap/jump", "POST", { lessonId: premium.id }, 403);
+      const jump = await request("roadmap/jump", "POST", { lessonId: target.id });
+      assert.equal(jump.href, `/lessons/${target.id}`);
+      assert.equal((await request(jump.href.slice(1))).lesson.id, target.id);
+      assert.equal((await request("roadmap/jump", "POST", { lessonId: target.id })).href, jump.href);
+      assert.equal(await db.quizAttempt.count({ where: { userId: user.id } }), quizCount);
+      assert.equal((await db.userProgress.findUniqueOrThrow({ where: { userId: user.id } })).xp, progressBefore.xp);
+      assert.equal((await db.lessonProgress.findUniqueOrThrow({ where: { id: partial.id } })).step, 2);
       const unlocked: LearningRoadmap = await request("roadmap");
       assert.equal(unlocked.current?.id, target.id);
       assert.equal(unlocked.current?.unlockedByCheckpoint, true);
@@ -107,8 +108,8 @@ async function main() {
     }
     await request("learning-language", "POST", { language: "en" });
     assert.equal((await request("pronunciation")).completedSoundIds.length, 5);
-    assert.ok((await request("roadmap")).skipped > 0, "Checkpoint unlock survives switching languages");
-    console.log("Roadmap HTTP checks passed: sequential unlocks, 80% checkpoints, honest skipped/completed counts, review without rewinding, cross-course continuation, language isolation, saved phonetics and repeat-safe XP.");
+    assert.ok((await request("roadmap")).skipped > 0, "Direct jump survives switching languages");
+    console.log("Roadmap HTTP checks passed: sequential unlocks, direct course jumps, honest skipped/completed counts, review without rewinding, cross-course continuation, language isolation, saved phonetics and repeat-safe XP.");
   } finally {
     await db.user.delete({ where: { id: user.id } });
     await db.rateLimit.deleteMany({ where: { key: { in: [`mutation:${user.id}`, `ai:chat:${user.id}`, `ai:writing:${user.id}`] } } });

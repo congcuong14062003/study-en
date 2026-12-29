@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import type { Vocabulary } from "@prisma/client";
 import {
   Check,
@@ -8,7 +8,7 @@ import {
   GripVertical,
   Headphones,
   Loader2,
-  MousePointer2,
+  Volume2,
   PenLine,
   RotateCcw,
   X,
@@ -23,8 +23,10 @@ import { insertSentenceToken, tokenizeSentence, type SentenceToken } from "@/lib
 import { languageTextUnits, speechLanguage } from "@/lib/languages";
 import type { PublicQuiz } from "@/services/content";
 import { AudioButton, speak } from "./audio-player";
-import { InteractiveReadingText } from "./interactive-reading-text";
+import { InteractiveReadingText, useOptionSpeech } from "./interactive-reading-text";
 import { VocabularyExampleTranslation } from "./vocabulary-example-translation";
+import { LessonCheck, LessonReaction } from "./lesson-controls";
+import { useLearningLanguage } from "./language-switcher";
 import { HanziStrokeOrder } from "./hanzi-stroke-order";
 
 function deterministicShuffle<T extends { id: string }>(items: T[]) {
@@ -49,53 +51,55 @@ export function WordMatch({ words, onComplete }: { words: Vocabulary[]; onComple
   const [matched, setMatched] = useState<string[]>([]);
   const [wrong, setWrong] = useState(false);
 
-  useEffect(() => {
-    if (!wordId || !meaningId) return;
-    if (wordId === meaningId) {
-      setMatched((current) => [...current, wordId]);
-      if (matched.length + 1 === choices.length) onComplete?.();
-      setWordId("");
-      setMeaningId("");
-      setWrong(false);
+  const react = useContext(LessonReaction);
+  const language = useLearningLanguage();
+  function select(word: string, meaning: string) {
+    if (wrong) return;
+    setWordId(word);
+    setMeaningId(meaning);
+    if (!word || !meaning) return;
+    if (word !== meaning) {
+      react("retry");
+      setWrong(true);
       return;
     }
-    setWrong(true);
+    const done = matched.length + 1 === choices.length;
+    setMatched([...matched, word]);
+    setWordId("");
+    setMeaningId("");
+    react(done ? "correct" : "pair");
+    if (done) onComplete?.();
+  }
+  useEffect(() => {
+    if (!wrong) return;
     const timeout = window.setTimeout(() => {
       setWordId("");
       setMeaningId("");
       setWrong(false);
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [wordId, meaningId, matched.length, choices.length, onComplete]);
+  }, [wrong]);
 
+  if (!choices.length) return <p>Chưa có cặp từ trong bài này. Chọn Tiếp tục để luyện xếp câu.</p>;
   return (
     <Card className="activity-card match-activity">
-      <div className="activity-heading">
-        <span className="icon-box purple">
-          <MousePointer2 size={21} />
-        </span>
-        <div>
-          <Badge>1 · GHÉP CẶP</Badge>
-          <h2>Chạm từ và nghĩa tương ứng</h2>
-          <p>
-            Hoàn thành {matched.length}/{choices.length} cặp từ để làm nóng trí
-            nhớ.
-          </p>
-        </div>
+      <div className="match-caption"><span>{matched.length} / {choices.length} cặp</span>
+        {choices.map(word => <i key={word.id} className={matched.includes(word.id) ? "done" : ""} />)}
       </div>
       <div className={`match-board ${choices.some((word) => word.language === "zh") ? "chinese-match-board" : ""} ${wrong ? "wrong" : ""}`}>
         <div>
           {choices.map((word) => (
             <button
               key={word.id}
-              disabled={matched.includes(word.id)}
+              aria-pressed={wordId === word.id}
+              lang={speechLanguage(word.word, language)}
               className={`${wordId === word.id ? "selected" : ""} ${matched.includes(word.id) ? "matched" : ""}`}
               onClick={() => {
-                setWordId(word.id);
-                if (word.language && word.language !== "en") speak(word.word, speechLanguage(word.word, word.language), 0.9);
+                speak(word.word, speechLanguage(word.word, language), 0.9);
+                if (!matched.includes(word.id)) select(word.id, meaningId);
               }}
             >
-              {matched.includes(word.id) && <Check size={15} />}
+              {matched.includes(word.id) ? <Check size={17} /> : <Volume2 size={17} />}
               <strong>{word.word}</strong>
               {word.pinyin && <small className="match-pinyin" lang="zh-Latn">{word.pinyin}</small>}
               <small>{word.partOfSpeech}</small>
@@ -108,7 +112,11 @@ export function WordMatch({ words, onComplete }: { words: Vocabulary[]; onComple
               key={meaning.id}
               disabled={matched.includes(meaning.id)}
               className={`${meaningId === meaning.id ? "selected" : ""} ${matched.includes(meaning.id) ? "matched" : ""}`}
-              onClick={() => setMeaningId(meaning.id)}
+              aria-pressed={meaningId === meaning.id}
+              onClick={() => {
+                if (!wordId) speak(meaning.label, "vi-VN", 0.9);
+                select(wordId, meaning.id);
+              }}
             >
               {matched.includes(meaning.id) && <Check size={15} />}
               <span>{meaning.label}</span>
@@ -126,11 +134,7 @@ export function WordMatch({ words, onComplete }: { words: Vocabulary[]; onComple
           </div>
         </div>
       )}
-      {matched.length === choices.length && (
-        <div className="activity-success">
-          <CheckCircle2 size={18} /> Tuyệt vời! Bạn đã ghép đúng tất cả các từ.
-        </div>
-      )}
+
     </Card>
   );
 }
@@ -149,6 +153,11 @@ function normalize(tokens: SentenceToken[]) {
 }
 
 export function SentenceBuilder({ sentence, onComplete }: { sentence: string; onComplete?: () => void }) {
+  const language = useLearningLanguage();
+  const react = useContext(LessonReaction);
+  function pronounce(value: string) {
+    if (/[\p{L}\p{N}]/u.test(value)) speak(value, speechLanguage(value, language), 0.9);
+  }
   const target = useMemo(() => tokenize(sentence), [sentence]);
   const initialBank = useMemo(() => deterministicShuffle(target), [target]);
   const [bank, setBank] = useState<SentenceToken[]>(initialBank);
@@ -164,6 +173,9 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
   }, [initialBank]);
 
   function place(id: string, targetIndex: number) {
+    const token = bank.find(item => item.id === id);
+    if (token) pronounce(token.value);
+    react(null);
     const next = insertSentenceToken(bank, answer, id, targetIndex);
     setBank(next.bank);
     setAnswer(next.answer);
@@ -171,6 +183,7 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
   }
 
   function remove(token: SentenceToken) {
+    react(null);
     setAnswer((current) => current.filter((item) => item.id !== token.id));
     setBank((current) => [...current, token]);
     setResult(null);
@@ -204,6 +217,7 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
   }
 
   function reset() {
+    react(null);
     setBank(initialBank);
     setAnswer([]);
     setResult(null);
@@ -212,16 +226,6 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
 
   return (
     <Card className="activity-card sentence-activity">
-      <div className="activity-heading">
-        <span className="icon-box orange">
-          <GripVertical size={21} />
-        </span>
-        <div>
-          <Badge className="orange">2 · XẾP CÂU</Badge>
-          <h2>Kéo thả hoặc bấm từ theo đúng thứ tự</h2>
-          <p>Kéo từ vào đầu, giữa hoặc cuối câu. Kéo từ đã chọn để đổi chỗ.</p>
-        </div>
-      </div>
       <div
         className={`sentence-dropzone ${result || ""} ${dropIndex !== null ? "drag-over" : ""}`}
         onDragOver={(event) => {
@@ -250,7 +254,7 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
                 event.dataTransfer.effectAllowed = "move";
               }}
               onDragEnd={() => setDropIndex(null)}
-              onClick={() => remove(token)}
+              onClick={() => { pronounce(token.value); remove(token); }}
               onKeyDown={(event) => {
                 if (event.key === "ArrowLeft" && index > 0) {
                   event.preventDefault();
@@ -297,16 +301,15 @@ export function SentenceBuilder({ sentence, onComplete }: { sentence: string; on
         <Button variant="outline" onClick={reset}>
           <RotateCcw size={15} /> Làm lại
         </Button>
-        <Button
-          disabled={bank.length > 0 || !answer.length}
-          onClick={() => {
-            const correct = normalize(answer) === normalize(target);
-            setResult(correct ? "correct" : "wrong");
-            if (correct) onComplete?.();
-          }}
-        >
-          Kiểm tra câu <Check size={15} />
-        </Button>
+        {result !== "correct" && <LessonCheck disabled={bank.length > 0 || !answer.length} onCheck={() => {
+          const correct = normalize(answer) === normalize(target);
+          setResult(correct ? "correct" : "wrong");
+          react(correct ? "correct" : "retry");
+          if (correct) {
+            speak(sentence, speechLanguage(sentence, language), 0.9);
+            onComplete?.();
+          }
+        }} />}
       </div>
       {result === "correct" && (
         <div className="activity-success">
@@ -330,41 +333,47 @@ function wordPattern(word: string) {
 export function hasListeningGap(word: Vocabulary) {
   return wordPattern(word.word).test(word.example);
 }
-export function ListeningCloze({ word, onComplete }: { word: Vocabulary; onComplete?: () => void }) {
+export function ListeningCloze({ word, words, onComplete }: { word: Vocabulary; words: Vocabulary[]; onComplete?: () => void }) {
   const [answer, setAnswer] = useState("");
   const [result, setResult] = useState<"correct" | "wrong" | null>(null);
-  const masked = word.example.replace(wordPattern(word.word), "_____");
+  const react = useContext(LessonReaction);
+  const language = useLearningLanguage();
+  const locale = speechLanguage(word.example, language);
+  const match = word.example.match(wordPattern(word.word))!;
+  const start = match.index!;
+  const choices = deterministicShuffle([word, ...words.filter(item => item.id !== word.id).slice(0, 3)]);
+  function update(value: string) {
+    setAnswer(value);
+    setResult(null);
+    react(null);
+  }
   function check() {
-    const correct = answer.trim().toLocaleLowerCase("en-US") === word.word.toLocaleLowerCase("en-US");
+    if (!answer.trim()) return;
+    const correct = answer.trim().toLocaleLowerCase(locale) === word.word.toLocaleLowerCase(locale);
     setResult(correct ? "correct" : "wrong");
+    react(correct ? "correct" : "retry");
     if (correct) onComplete?.();
   }
   return (
     <Card className="activity-card listen-cloze">
-      <div className="activity-heading">
-        <span className="icon-box purple"><Headphones size={21} /></span>
-        <div>
-          <Badge>3 · NGHE VÀ ĐIỀN TỪ</Badge>
-          <h2>Nghe câu rồi nhập từ còn thiếu</h2>
-          <p>Nghe lại hoặc giảm tốc độ nếu cần. Đáp án là một từ trong bài này.</p>
-        </div>
-      </div>
       <div className="listen-cloze-audio">
-        <AudioButton text={word.example} label="Nghe câu" />
-        <Button variant="outline" size="sm" onClick={() => speak(word.example, speechLanguage(word.example), 0.75)}>Nghe chậm</Button>
+        <AudioButton text={word.example} lang={locale} label="Nghe câu" />
+        <Button variant="outline" size="sm" onClick={() => speak(word.example, locale, 0.75)}>Nghe chậm</Button>
       </div>
-      <p className="listen-cloze-sentence">{masked}</p>
-      <form onSubmit={(event) => { event.preventDefault(); check(); }} className="listen-cloze-form">
-        <input
-          className="input"
-          value={answer}
-          onChange={(event) => { setAnswer(event.target.value); setResult(null); }}
-          aria-label="Từ còn thiếu trong câu nghe"
-          placeholder="Nhập từ còn thiếu…"
-          autoComplete="off"
-        />
-        <Button type="submit" disabled={!answer.trim()}>Kiểm tra <Check size={15} /></Button>
+      <form onSubmit={(event) => { event.preventDefault(); check(); }} className="lesson-gaps" lang={locale}>
+        {word.example.slice(0, start)}
+        <input value={answer} onChange={event => update(event.target.value)} aria-label="Từ còn thiếu trong câu nghe"
+          autoComplete="off" autoCapitalize="off" spellCheck={false} size={Math.max(6, answer.length)} />
+        {word.example.slice(start + match[0].length)}
       </form>
+      <div className="sentence-bank">
+        {choices.map(item => <button type="button" key={item.id} lang={locale}
+          aria-pressed={answer === item.word} onClick={() => {
+            speak(item.word, locale, 0.9);
+            update(item.word);
+          }}><Volume2 size={15} />{item.word}</button>)}
+      </div>
+      {result !== "correct" && <LessonCheck disabled={!answer.trim()} onCheck={check} />}
       {result === "correct" && <div className="activity-success"><CheckCircle2 size={18} /> Chính xác! {word.example}<small><VocabularyExampleTranslation word={word} /></small></div>}
       {result === "wrong" && <div className="activity-feedback error"><X size={18} /> Chưa đúng, nghe lại và thử thêm lần nữa nhé.</div>}
     </Card>
@@ -374,7 +383,9 @@ export function ListeningCloze({ word, onComplete }: { word: Vocabulary; onCompl
 type LessonQuestion = PublicQuiz["questions"][number];
 export function ReadingQuestion({ lessonId, question, onComplete }: { lessonId: string; question: LessonQuestion; onComplete?: () => void }) {
   const { data: vocabulary, loading: vocabularyLoading } = useData<GlossaryEntry[]>("/vocabulary?glossary=1");
+  const react = useContext(LessonReaction);
   const [selected, setSelected] = useState<number | null>(null);
+  const speakOption = useOptionSpeech();
   const [result, setResult] = useState<{ correct: boolean; correctAnswer: number; explanation: string } | null>(null);
   const [busy, setBusy] = useState(false);
   async function check() {
@@ -386,6 +397,7 @@ export function ReadingQuestion({ lessonId, question, onComplete }: { lessonId: 
         body: JSON.stringify({ questionId: question.id, selected }),
       });
       setResult(response);
+      react(response.correct ? "correct" : "retry");
       if (response.correct) onComplete?.();
     } catch (error) {
       toast.error((error as Error).message);
@@ -406,7 +418,8 @@ export function ReadingQuestion({ lessonId, question, onComplete }: { lessonId: 
             type="button"
             key={index}
             className={`quiz-option ${selected === index ? "selected" : ""}`}
-            onClick={() => { setSelected(index); setResult(null); }}
+            disabled={busy}
+            onClick={(event) => { speakOption(event, option); setSelected(index); setResult(null); react(null); }}
             aria-pressed={selected === index}
           >
             <span className="quiz-option-label">{String.fromCharCode(65 + index)}</span>
@@ -414,7 +427,7 @@ export function ReadingQuestion({ lessonId, question, onComplete }: { lessonId: 
           </button>
         ))}
       </div>
-      <div className="activity-actions"><Button disabled={selected === null || busy} onClick={check}>{busy ? <Loader2 size={16} className="spin" /> : <Check size={16} />} Kiểm tra</Button></div>
+      {!result?.correct && <LessonCheck disabled={selected === null} busy={busy} onCheck={check} />}
       {result && (
         <div className={result.correct ? "activity-success" : "activity-feedback error"} role="status">
           {result.correct ? <CheckCircle2 size={18} /> : <X size={18} />}
@@ -436,7 +449,8 @@ export function MiniWriting({
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const chinese = suggestedWords.some((word) => /\p{Script=Han}/u.test(word));
+  const language = useLearningLanguage();
+  const chinese = language === "zh";
   const wordCount = languageTextUnits(text);
 
   async function save() {
@@ -477,12 +491,10 @@ export function MiniWriting({
       <div className="writing-word-bank">
         {suggestedWords.map((word) => (
           <button
-            onClick={() =>
-              setText(
-                (current) =>
-                  `${current}${current && !current.endsWith(" ") ? " " : ""}${word} `,
-              )
-            }
+            onClick={() => {
+              speak(word, speechLanguage(word, language), 0.9);
+              setText(current => chinese || language === "ja" ? current + word : current.trimEnd() + (current.trim() ? " " : "") + word + " ");
+            }}
             key={word}
           >
             + {word}
@@ -492,7 +504,7 @@ export function MiniWriting({
       <textarea
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder={chinese ? "Viết câu bằng chữ Hán giản thể…" : "Write your answer in English…"}
+        placeholder={chinese ? "Viết câu bằng chữ Hán giản thể…" : "Viết câu trả lời của bạn…"}
         maxLength={1200}
       />
       <div className="activity-actions">

@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, LoadingSkeleton } from "@/components/ui/states";
 import { LanguageHub } from "./language-hub";
-import { RoadmapCheckpointDialog, type CheckpointDestination } from "./roadmap-checkpoint-dialog";
 import { JourneyMascot, JourneyChest, type MascotPose } from "./journey-mascot";
 import { courseJumpDestination } from "@/lib/roadmap-course-jump";
 
@@ -34,18 +33,13 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
   const { data, loading, error, refresh } = useData<Roadmap>("/roadmap");
   const [chosenStage, setChosenStage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [checkpoint, setCheckpoint] = useState<CheckpointDestination | null>(null);
   const router = useRouter();
-  function requestCheckpoint(target: CheckpointDestination) {
-    if (!signedIn) { router.push("/login?callbackUrl=%2Fstudy-plan"); return; }
-    setCheckpoint(target);
-  }
-  async function start(lessonId?: string) {
+  async function start(lessonId?: string, mode: "start" | "jump" = "start") {
     if (busy) return;
     if (!signedIn) { router.push("/login?callbackUrl=%2Fstudy-plan"); return; }
     setBusy(lessonId || "next");
     try {
-      const result = await api<{ href: string }>("/roadmap/start", { method: "POST", body: JSON.stringify({ lessonId }) });
+      const result = await api<{ href: string }>(`/roadmap/${mode}`, { method: "POST", body: JSON.stringify({ lessonId }) });
       router.push(result.href);
     } catch (reason) { toast.error((reason as Error).message); refresh(); }
     finally { setBusy(null); }
@@ -57,7 +51,7 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
   const currentStage = data.stages.find((stage) => stage.id === data.activeStageId);
   return <>
     <PageHeading title={`Từng bước giỏi ${learningLanguages[language].name.replace("Tiếng", "tiếng")}`}
-      description="Học từng bước từ nền tảng đến nâng cao, hoặc kiểm tra học vượt để bắt đầu ở chặng phù hợp." />
+      description="Học từng bước từ nền tảng đến nâng cao, hoặc học vượt để bắt đầu ở chặng phù hợp." />
     {withLanguages && <details className="roadmap-language-selector"><summary><Globe2 size={18} /><strong>{learningLanguages[language].name}</strong><span>Đổi ngôn ngữ học</span><ChevronDown size={16} /></summary><LanguageHub signedIn={signedIn} /></details>}
     <nav className="roadmap-levels" aria-label="Các cấp độ của lộ trình">
       {data.stages.map((stage) => <a key={stage.id} href={`#roadmap-${stage.id}`} className={selected === stage.id ? "selected" : ""}
@@ -83,13 +77,13 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
               const sceneOffset = (stageIndex + unitIndex) * 2;
               return <div className="roadmap-unit" key={unit.id}>
               <div className="roadmap-unit-title"><span>{courseStart ? "KHÓA HỌC" : `CHẶNG ${unitIndex + 1}`}</span><h2>{unit.title}{unit.part > 1 ? ` · Phần ${unit.part}` : ""}</h2><Link href={`/courses/${unit.courseId}`}>Chi tiết khóa học <ArrowRight size={12} /></Link></div>
-              {courseStart && <div className={`roadmap-course-gate ${jump ? "can-jump" : ""}`}>{jump ? <button type="button" disabled={Boolean(busy)} onClick={() => requestCheckpoint(jump.node)} aria-label={`${jump.label}: ${unit.title}`}><span className="course-gate-label">HỌC VƯỢT</span><span className="course-gate-disc"><FastForward size={27} fill="currentColor" /></span><small>{jump.label}</small></button> : <div className="course-gate-ready"><Flag size={19} /><span>{unit.nodes[0]?.state === "premium" ? "Khóa học Premium" : "Khóa học đã mở · Sẵn sàng ôn tập"}</span></div>}</div>}
+              {courseStart && <div className={`roadmap-course-gate ${jump ? "can-jump" : ""}`}>{jump ? <button type="button" disabled={Boolean(busy)} onClick={() => void start(jump.node.id, "jump")} aria-label={`${jump.label}: ${unit.title}`}><span className="course-gate-label">HỌC VƯỢT</span><span className="course-gate-disc"><FastForward size={27} fill="currentColor" /></span><small>{jump.label}</small></button> : <div className="course-gate-ready"><Flag size={19} /><span>{unit.nodes[0]?.state === "premium" ? "Khóa học Premium" : "Khóa học đã mở · Sẵn sàng ôn tập"}</span></div>}</div>}
               <details className="roadmap-guide"><summary><BookOpen size={16} /> Hướng dẫn chặng học <ChevronDown size={14} /></summary><p>Học từ mới, xếp câu, nghe mẫu, luyện nói và đọc hiểu trước khi hoàn thành thử thách cuối bài.</p><ul>{unit.nodes.map((node) => <li key={node.id}>{node.description}</li>)}</ul><Link href={`/courses/${unit.courseId}`}>Xem thông tin khóa học <ArrowRight size={14} /></Link></details>
               <ol className="roadmap-track" aria-label={unit.title}>
                 <JourneyTrail count={unit.nodes.length} />
                 {unit.nodes.map((node, index) => {
                   const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : index === unit.nodes.length - 1 ? Trophy : [BookOpen, Headphones, Mic2, Sparkles, Star][index % 5];
-                  const label = node.state === "completed" ? "Đã hoàn thành · Ôn lại" : node.state === "skipped" ? "Đã học vượt · Ôn lại" : node.state === "current" ? node.unlockedByCheckpoint ? "Đã mở bằng kiểm tra học vượt" : "Bài tiếp theo" : node.state === "premium" ? "Cần Premium" : "Học bài trước hoặc kiểm tra học vượt ở đầu chặng";
+                  const label = node.state === "completed" ? "Đã hoàn thành · Ôn lại" : node.state === "skipped" ? "Đã học vượt · Ôn lại" : node.state === "current" ? node.unlockedByCheckpoint ? "Đã mở bằng học vượt" : "Bài tiếp theo" : node.state === "premium" ? "Cần Premium" : "Học bài trước hoặc chọn Học vượt ở đầu khóa";
                   const scene = companionScenes[(sceneOffset + (index === 4 ? 1 : 0)) % companionScenes.length];
                   return <li key={node.id} className={`roadmap-stop ${node.state}`} style={{ "--roadmap-bend": `${[0, -58, -83, -26, 55, 80][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
                     <div className="roadmap-stop-orbit">{node.state === "current" && <span className="roadmap-start-label">BẮT ĐẦU</span>}
@@ -118,7 +112,6 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
         {language === "zh" && <p className="field-help">Các chặng HSK hiện là bộ luyện từ vựng và câu ví dụ, không thay thế giáo trình hay kỳ thi HSK đầy đủ.</p>}
       </aside>
     </div>}
-    {checkpoint && <RoadmapCheckpointDialog key={checkpoint.id} target={checkpoint} onClose={() => setCheckpoint(null)} onUnlocked={refresh} onStart={start} />}
   </>;
 }
 
