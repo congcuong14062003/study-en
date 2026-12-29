@@ -26,7 +26,7 @@ export async function selectLearningLanguage(userId: string, raw: unknown) {
     });
     const next = current ? null : await tx.lesson.findFirst({
       where: { published: true, courseId: enrolled?.courseId || first.id, progress: { none: { userId, completed: true } } },
-      orderBy: { order: "asc" }, select: { id: true },
+      orderBy: [{ order: "asc" }, { part: "asc" }], select: { id: true },
     });
     return { language, resumeHref: current ? `/lessons/${current.lessonId}` : next ? `/lessons/${next.id}` : "/study-plan" };
   });

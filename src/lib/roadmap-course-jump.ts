@@ -9,6 +9,6 @@ export function courseJumpDestination(roadmap: LearningRoadmap, courseId: string
   if (!own.some((node) => node.state === "current")) return null;
   const next = nodes[nodes.indexOf(own[own.length - 1]) + 1];
   if (next?.state === "locked") return { node: next, label: "Học vượt khóa này" };
-  const last = own[own.length - 1];
-  return last.state === "locked" ? { node: last, label: "Học vượt tới bài cuối" } : null;
+  const last = own.find(node => node.order === own[own.length - 1].order)!;
+  return last.state === "locked" ? { node: last, label: last.part ? "Học vượt tới điểm cuối" : "Học vượt tới bài cuối" } : null;
 }

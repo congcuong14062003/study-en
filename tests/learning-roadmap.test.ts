@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLearningRoadmap, type RoadmapCourse } from "../src/lib/learning-roadmap";
+import { buildLearningRoadmap, lessonPoints, type RoadmapCourse } from "../src/lib/learning-roadmap";
 import { courses, lessons } from "../prisma/content";
 import { extraCourses, extraLessons } from "../prisma/expanded-content";
 import { c2Courses, c2Lessons } from "../prisma/c2-content";
@@ -10,6 +10,21 @@ import { startRoadmapLesson } from "../src/services/learning-roadmap";
 
 const course = (id: string, level: string, premium = false): RoadmapCourse => ({ id, title: id, level, premium, lessons: [1, 2].map((order) => ({ id: `${id}-${order}`, title: `Bài ${order}`, description: "Học và luyện tập", order })) });
 const nodes = (roadmap: ReturnType<typeof buildLearningRoadmap>) => roadmap.stages.flatMap((stage) => stage.units.flatMap((unit) => unit.nodes));
+
+test("four lessons share a point, remain ordered across units, and unlock independently", () => {
+  const item = course("english-a1", "A1");
+  item.lessons = Array.from({ length: 28 }, (_, i) => ({
+    order: Math.floor(i / 4) + 1, part: i % 4 + 1, id: String(i), title: "Activity " + i, description: "",
+  })).reverse();
+  const roadmap = buildLearningRoadmap("en", [item], ["0", "1", "2"]);
+  const units = roadmap.stages[0].units;
+  assert.deepEqual(units.map(unit => unit.nodes.length), [24, 4]);
+  assert.equal(lessonPoints(units[0].nodes).length, 6);
+  assert.deepEqual(lessonPoints(units[0].nodes)[0].map(node => node.part), [1, 2, 3, 4]);
+  assert.equal(roadmap.current?.id, "3");
+  assert.equal(nodes(roadmap)[4].state, "locked");
+  assert.equal(buildLearningRoadmap("en", [item], ["0", "1", "2", "3"]).current?.id, "4");
+});
 
 test("roadmap orders levels and lessons, continues across courses and preserves completed IDs", () => {
   const catalog = [course("english-a2", "A2"), course("english-a1", "A1")];

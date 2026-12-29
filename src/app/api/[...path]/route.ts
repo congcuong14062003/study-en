@@ -114,8 +114,8 @@ export async function GET(request: Request, { params }: Context) {
         const include = {
           lessons: {
             where: { published: true },
-            orderBy: { order: "asc" as const },
-            select: { id: true, title: true, description: true, order: true },
+            orderBy: [{ order: "asc" as const }, { part: "asc" as const }],
+            select: { id: true, title: true, description: true, order: true, part: true },
           },
           _count: { select: { enrollments: true } },
         };

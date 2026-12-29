@@ -52,13 +52,15 @@ export function LessonPlayer({ id }: { id: string }) {
   const { data, loading, error, refresh } = useData<LessonData>(
     `/lessons/${id}`,
   );
-  const [step, setStep] = useState(0),
+  const [activity, setStep] = useState(0),
     [maxStep, setMaxStep] = useState(0),
     [activityDone, setActivityDone] = useState<Record<number, boolean>>({}),
     [busy, setBusy] = useState(false),
     [note, setNote] = useState(false),
     [noteBusy, setNoteBusy] = useState(false),
     [finished, setFinished] = useState(false);
+  const drill = (data?.lesson.part ?? 1) > 1;
+  const step = drill ? 5 : activity;
   const [reaction, react] = useState<Reaction>(null);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -187,6 +189,8 @@ export function LessonPlayer({ id }: { id: string }) {
     step === 4 ? !readingQuestion || Boolean(activityDone[4]) : true
   );
   const language = learningLanguage(data.lesson.course.language);
+  const point = data.lesson.course.lessons.filter(item => item.order === data.lesson.order);
+  const part = data.lesson.part;
   const checkInFooter = !canAdvance && [1, 2, 4].includes(step);
   const poses: MascotPose[] = ["wave", "think", "wink", "encourage", "read", "think"];
   const prompts = [
@@ -195,7 +199,7 @@ export function LessonPlayer({ id }: { id: string }) {
     listenWord ? "Điền vào chỗ trống" : "Nghe và đọc theo",
     "Đọc to câu mẫu",
     "Đọc và trả lời câu hỏi",
-    "Thử thách cuối bài",
+    drill ? data.lesson.title.split(" · ")[0] : "Thử thách cuối bài",
   ];
   const tips = [
     "Chạm vào từ để nghe, rồi chọn nghĩa tiếng Việt.",
@@ -203,7 +207,7 @@ export function LessonPlayer({ id }: { id: string }) {
     listenWord ? "Nghe câu rồi chọn hoặc gõ từ còn thiếu." : "Thử nghe lần đầu mà chưa xem lời thoại nhé!",
     "Nghe Mây đọc mẫu rồi đến lượt bạn nhé!",
     "Chạm vào từ để nghe cách đọc và xem nghĩa.",
-    "Cùng Mây ôn lại những gì vừa học nhé!",
+    drill ? data.lesson.description : "Cùng Mây ôn lại những gì vừa học nhé!",
   ];
   const pose = reaction === "correct" ? "celebrate" : reaction === "retry" ? "surprised" : reaction === "pair" ? "encourage" : poses[step];
   const tip = reaction === "correct" ? "Tuyệt lắm! Bạn làm được rồi!" : reaction === "retry" ? "Gần đúng rồi, mình thử lại nhé!" : reaction === "pair" ? "Đúng rồi! Tìm cặp tiếp theo nào!" : tips[step];
@@ -213,11 +217,11 @@ export function LessonPlayer({ id }: { id: string }) {
     <CheckSlot.Provider value={checkInFooter ? slot : null}>
       <header className="lesson-bar">
         <Link className="lesson-close" href="/study-plan" aria-label="Thoát về lộ trình"><X size={23} /></Link>
-        <div className="lesson-meter" role="progressbar" aria-label="Tiến độ bài học" aria-valuemin={0} aria-valuemax={6}
-          aria-valuenow={finished ? 6 : Math.max(maxStep, step + Number(Boolean(activityDone[step])))}>
-          {steps.map(({ label }, i) => <span key={label} className={finished || i < maxStep || activityDone[i] ? "filled" : i === step ? "now" : ""} />)}
+        <div className="lesson-meter" role="progressbar" aria-label="Vị trí trong điểm học" aria-valuemin={1} aria-valuemax={point.length}
+          aria-valuenow={part}>
+          {point.map(item => <span key={item.id} className={item.part < part || (finished && item.part === part) ? "filled" : item.part === part ? "now" : ""} />)}
         </div>
-        <span className="lesson-count">{step + 1} / 6</span>
+        <span className="lesson-count">Bài {part}/{point.length}</span>
         <FavoriteButton type="lesson" id={id} title={data.lesson.title} href={`/lessons/${id}`} />
         <Button variant="ghost" size="icon" aria-label="Ghi chú" title="Ghi chú" onClick={() => setNote(true)}>
           <NotebookPen size={19} />
@@ -225,19 +229,19 @@ export function LessonPlayer({ id }: { id: string }) {
       </header>
       <div className="lesson-stage">
         <details className="lesson-menu" ref={menu}>
-          <summary><span>{learningLanguages[language].name} · Bài {data.lesson.order}</span>
-            <strong>{data.lesson.title}</strong><ChevronDown size={16} /></summary>
+          <summary><span>{learningLanguages[language].name} · Điểm {data.lesson.order}</span>
+            <strong>{point[0]?.title}</strong><ChevronDown size={16} /></summary>
           <div>
             <Link href={`/courses/${data.lesson.courseId}`}>{data.lesson.course.title}</Link>
             <p>{data.lesson.description}</p>
-            <nav aria-label="Các phần bài học">
+            {!drill && <nav aria-label="Các phần bài học">
               {steps.map(({ label, icon: Icon }, i) => (
                 <button key={label} disabled={busy || i > maxStep} aria-current={i === step ? "step" : undefined}
                   onClick={() => { setStep(i); if (menu.current) menu.current.open = false; }}>
                   {finished || i < maxStep ? <Check size={16} /> : <Icon size={16} />}{label}
                 </button>
               ))}
-            </nav>
+            </nav>}
           </div>
         </details>
         <div className={`lesson-coach ${reaction || ""}`}>
@@ -331,7 +335,7 @@ export function LessonPlayer({ id }: { id: string }) {
               quiz={data.quiz}
               returnHref="/study-plan"
               onComplete={async (result) => {
-                setFinished(result.passed);
+                setFinished(result.passed || Boolean(data.progress?.completed));
                 react(result.passed ? "correct" : "retry");
                 if (session.current) {
                   await api("/study/finish", {
@@ -347,16 +351,16 @@ export function LessonPlayer({ id }: { id: string }) {
       </div>
       </div>
       <footer className={`lesson-dock ${reaction || ""}`}><div>
-        <Button
+        {drill ? <Button variant="outline" asChild><Link href="/study-plan"><ArrowLeft size={15} /> Lộ trình</Link></Button> : <Button
           variant="outline"
           disabled={busy || step === 0}
           aria-label="Phần trước"
           onClick={() => setStep(step - 1)}
         >
           <ArrowLeft size={15} /> <span>Phần trước</span>
-        </Button>
+        </Button>}
         <span>
-          {finished ? "Đã hoàn thành bài học" : steps[step].label}
+          {finished ? "Đã hoàn thành bài học" : drill ? data.lesson.title.split(" · ")[0] : `${step + 1}/6 · ${steps[step].label}`}
         </span>
         {step < 5 ? (
           <div className="lesson-next-actions">
@@ -380,7 +384,7 @@ export function LessonPlayer({ id }: { id: string }) {
           <Button disabled={busy} onClick={() => void continueRoadmap()}>
             {busy ? <Loader2 className="spin" size={16} /> : <>Tiếp tục hành trình <ArrowRight size={16} /></>}
           </Button>
-        ) : (
+        ) : drill ? null : (
           <Button variant="secondary" asChild>
             <Link href="/study-plan">Về bản đồ học</Link>
           </Button>

@@ -275,7 +275,7 @@ export async function submitQuiz(
         const lp = await tx.lessonProgress.findUnique({
           where: { userId_lessonId: { userId, lessonId: quiz.lesson.id } },
         });
-        if (!lp || lp.step < 5)
+        if (quiz.lesson.part === 1 && (!lp || lp.step < 5))
           throw new ApiError(
             "Hãy hoàn thành các phần trước khi làm bài kiểm tra.",
             409,

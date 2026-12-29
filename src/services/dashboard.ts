@@ -44,7 +44,7 @@ export async function dashboardData(userId: string, language = "en") {
           include: {
             lessons: {
               where: { published: true },
-              orderBy: { order: "asc" },
+              orderBy: [{ order: "asc" }, { part: "asc" }],
               select: { id: true, title: true, order: true },
             },
           },

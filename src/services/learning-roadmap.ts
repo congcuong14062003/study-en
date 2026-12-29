@@ -11,7 +11,7 @@ export async function learningRoadmap(language: LearningLanguage, userId?: strin
   const [courses, progress, user, checkpoints] = await Promise.all([
     client.course.findMany({ where: { language, published: true }, select: {
       id: true, title: true, level: true, premium: true,
-      lessons: { where: { published: true }, orderBy: { order: "asc" }, select: { id: true, title: true, description: true, order: true } },
+      lessons: { where: { published: true }, orderBy: [{ order: "asc" }, { part: "asc" }], select: { id: true, title: true, description: true, order: true, part: true } },
     } }),
     userId ? client.lessonProgress.findMany({
       where: { userId, OR: [{ completed: true }, { jumpTarget: true }], lesson: { published: true, course: { language, published: true } } },

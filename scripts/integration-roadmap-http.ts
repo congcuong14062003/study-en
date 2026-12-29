@@ -51,6 +51,25 @@ async function main() {
       const lesson = await request(`lessons/${roadmap.current.id}`);
       assert.equal(lesson.lesson.course.language, language);
       const courseNodes = nodes.filter((node) => node.courseId === roadmap.current!.courseId);
+      const firstPoint = courseNodes.filter(node => node.order === roadmap.current!.order);
+      assert.deepEqual(firstPoint.map(node => node.part), [1, 2, 3, 4]);
+      const seen = new Set<string>();
+      for (const node of firstPoint) {
+        const { href } = await request("roadmap/start", "POST", {});
+        assert.equal(href, "/lessons/" + node.id);
+        const { quiz } = await request(href.slice(1));
+        const questions = await db.question.findMany({ where: { id: { in: quiz.questions.map((q: { id: string }) => q.id) } } });
+        assert.ok(questions.length >= 3);
+        seen.add(JSON.stringify(questions.map(q => [q.prompt, q.audioText, q.passage]).sort()));
+        if (node.part === 1) {
+          for (let step = 1; step <= 5; step++) await request("lessons/" + node.id + "/progress", "POST", { step });
+        }
+        const answers = questions.map(q => ({ questionId: q.id, selected: q.correctAnswer }));
+        const result = await request("quiz/submit", "POST", { quizId: quiz.id, answers });
+        assert.equal(result.percent, 100);
+      }
+      assert.equal(seen.size, 4);
+      assert.equal((await request("roadmap")).current.id, courseNodes[4].id);
       for (const node of courseNodes) await db.lessonProgress.upsert({ where: { userId_lessonId: { userId: user.id, lessonId: node.id } }, create: { userId: user.id, lessonId: node.id, completed: true, completedAt: new Date(), step: 6 }, update: { completed: true, completedAt: new Date(), step: 6 } });
       const advanced: LearningRoadmap = await request("roadmap");
       assert.equal(advanced.completed, courseNodes.length);

@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { useData } from "@/hooks/use-data";
 import { api } from "@/lib/utils";
 import { learningLanguages } from "@/lib/languages";
-import type { LearningRoadmap as Roadmap } from "@/lib/learning-roadmap";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { lessonPoints, type LearningRoadmap as Roadmap } from "@/lib/learning-roadmap";
 import { useLearningLanguage } from "@/components/learning/language-switcher";
 import { PageHeading } from "@/components/dashboard/dashboard";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ const companionScenes: { pose: MascotPose; caption: string }[] = [
 export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn: boolean; withLanguages?: boolean }) {
   const language = useLearningLanguage();
   const { data, loading, error, refresh } = useData<Roadmap>("/roadmap");
+  const [pointId, setPointId] = useState<string | null>(null);
   const [chosenStage, setChosenStage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
@@ -46,12 +48,14 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
   }
   if (loading && !data) return <LoadingSkeleton />;
   if (error || !data) return <ErrorState message={error || "Chưa thể tải lộ trình."} retry={refresh} />;
+  const point = pointId ? data.stages.flatMap(stage => stage.units.flatMap(unit => lessonPoints(unit.nodes)))
+    .find(group => group[0].id === pointId) : null;
   const selected = chosenStage || data.activeStageId;
   const availableStages = data.stages.filter((stage) => stage.total > 0);
   const currentStage = data.stages.find((stage) => stage.id === data.activeStageId);
   return <>
     <PageHeading title={`Từng bước giỏi ${learningLanguages[language].name.replace("Tiếng", "tiếng")}`}
-      description="Học từng bước từ nền tảng đến nâng cao, hoặc học vượt để bắt đầu ở chặng phù hợp." />
+      description="Mỗi điểm gồm 4 bài. Chọn một điểm để học tiếp hoặc ôn lại từng bài." />
     {withLanguages && <details className="roadmap-language-selector"><summary><Globe2 size={18} /><strong>{learningLanguages[language].name}</strong><span>Đổi ngôn ngữ học</span><ChevronDown size={16} /></summary><LanguageHub signedIn={signedIn} /></details>}
     <nav className="roadmap-levels" aria-label="Các cấp độ của lộ trình">
       {data.stages.map((stage) => <a key={stage.id} href={`#roadmap-${stage.id}`} className={selected === stage.id ? "selected" : ""}
@@ -72,27 +76,36 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
           <div id={`stage-body-${stage.id}`} className="roadmap-stage-body">
             {!stage.total && <p className="roadmap-coming-soon">Chặng này sẽ mở khi có bài học được xuất bản. Các chặng hiện có vẫn lưu đầy đủ tiến độ của bạn.</p>}
             {stage.units.map((unit, unitIndex) => {
+              const points = lessonPoints(unit.nodes);
               const courseStart = unit.part === 1;
               const jump = courseStart ? courseJumpDestination(data, unit.courseId) : null;
               const sceneOffset = (stageIndex + unitIndex) * 2;
               return <div className="roadmap-unit" key={unit.id}>
               <div className="roadmap-unit-title"><span>{courseStart ? "KHÓA HỌC" : `CHẶNG ${unitIndex + 1}`}</span><h2>{unit.title}{unit.part > 1 ? ` · Phần ${unit.part}` : ""}</h2><Link href={`/courses/${unit.courseId}`}>Chi tiết khóa học <ArrowRight size={12} /></Link></div>
               {courseStart && <div className={`roadmap-course-gate ${jump ? "can-jump" : ""}`}>{jump ? <button type="button" disabled={Boolean(busy)} onClick={() => void start(jump.node.id, "jump")} aria-label={`${jump.label}: ${unit.title}`}><span className="course-gate-label">HỌC VƯỢT</span><span className="course-gate-disc"><FastForward size={27} fill="currentColor" /></span><small>{jump.label}</small></button> : <div className="course-gate-ready"><Flag size={19} /><span>{unit.nodes[0]?.state === "premium" ? "Khóa học Premium" : "Khóa học đã mở · Sẵn sàng ôn tập"}</span></div>}</div>}
-              <details className="roadmap-guide"><summary><BookOpen size={16} /> Hướng dẫn chặng học <ChevronDown size={14} /></summary><p>Học từ mới, xếp câu, nghe mẫu, luyện nói và đọc hiểu trước khi hoàn thành thử thách cuối bài.</p><ul>{unit.nodes.map((node) => <li key={node.id}>{node.description}</li>)}</ul><Link href={`/courses/${unit.courseId}`}>Xem thông tin khóa học <ArrowRight size={14} /></Link></details>
+              <details className="roadmap-guide"><summary><BookOpen size={16} /> Hướng dẫn chặng học <ChevronDown size={14} /></summary><p>Học từ mới, xếp câu, nghe mẫu, luyện nói và đọc hiểu trước khi hoàn thành thử thách cuối bài.</p><ul>{points.map(([node]) => <li key={node.id}>{node.description}</li>)}</ul><Link href={`/courses/${unit.courseId}`}>Xem thông tin khóa học <ArrowRight size={14} /></Link></details>
               <ol className="roadmap-track" aria-label={unit.title}>
-                <JourneyTrail count={unit.nodes.length} />
-                {unit.nodes.map((node, index) => {
-                  const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : index === unit.nodes.length - 1 ? Trophy : [BookOpen, Headphones, Mic2, Sparkles, Star][index % 5];
+                <JourneyTrail count={points.length} />
+                {points.map((group, index) => {
+                  const node = group.find(item => item.state === "current") ?? group.find(item => item.state !== "completed") ?? group[0];
+                  const title = group[0].title;
+                  const done = group.filter(item => item.state === "completed").length;
+                  const canOpen = done > 0 || node.state === "current" || node.state === "skipped";
+                  const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : index === points.length - 1 ? Trophy : [BookOpen, Headphones, Mic2, Sparkles, Star][index % 5];
                   const label = node.state === "completed" ? "Đã hoàn thành · Ôn lại" : node.state === "skipped" ? "Đã học vượt · Ôn lại" : node.state === "current" ? node.unlockedByCheckpoint ? "Đã mở bằng học vượt" : "Bài tiếp theo" : node.state === "premium" ? "Cần Premium" : "Học bài trước hoặc chọn Học vượt ở đầu khóa";
                   const scene = companionScenes[(sceneOffset + (index === 4 ? 1 : 0)) % companionScenes.length];
                   return <li key={node.id} className={`roadmap-stop ${node.state}`} style={{ "--roadmap-bend": `${[0, -58, -83, -26, 55, 80][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
-                    <div className="roadmap-stop-orbit">{node.state === "current" && <span className="roadmap-start-label">BẮT ĐẦU</span>}
-                      <button type="button" className="roadmap-node" disabled={Boolean(busy) || node.state === "locked" || node.state === "premium"} onClick={() => void start(node.id)} aria-label={`Bài ${node.position}: ${node.title}. ${label}`} title={label}>
+                    <div className="roadmap-stop-orbit">{node.state === "current" && <span className="roadmap-start-label">{done ? "HỌC TIẾP" : "BẮT ĐẦU"}</span>}
+                      <button type="button" className="roadmap-node" disabled={Boolean(busy) || !canOpen} onClick={() => setPointId(group[0].id)} aria-label={`${title} · ${done}/${group.length} bài hoàn thành. ${label}`} title={label}>
                         {busy === node.id ? <Loader2 className="spin" size={26} /> : <Icon size={28} strokeWidth={3} />}
                         {node.state === "locked" && <span className="roadmap-node-lock"><LockKeyhole size={10} /></span>}
                       </button>
                     </div>
-                    <div className="roadmap-stop-copy"><small>BÀI {node.position} · {label}</small><strong>{node.title}</strong><span>{node.description}</span></div>
+                    <div className="roadmap-stop-copy"><strong>{title}</strong>
+                      <div className="point-meter" aria-hidden="true">
+                        {group.map(item => <i key={item.id} className={item.state} />)}<b>{done}/{group.length}</b>
+                      </div>
+                    </div>
                     {(index === 1 || index === 4) && <div className={`roadmap-companion ${index === 1 ? "right" : "left"}`}><JourneyMascot decorative pose={node.state === "completed" ? "celebrate" : scene.pose} /><span>{node.state === "completed" ? "Giỏi lắm, bạn đã làm được!" : scene.caption}</span></div>}
                   </li>;
                 })}
@@ -112,6 +125,25 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
         {language === "zh" && <p className="field-help">Các chặng HSK hiện là bộ luyện từ vựng và câu ví dụ, không thay thế giáo trình hay kỳ thi HSK đầy đủ.</p>}
       </aside>
     </div>}
+    <Dialog open={Boolean(point)} onOpenChange={open => { if (!open) setPointId(null); }}>
+      {point && <DialogContent className="point-dialog">
+        <JourneyMascot pose={point.every(item => item.state === "completed") ? "celebrate" : "read"} decorative />
+        <DialogTitle>{point[0].title}</DialogTitle>
+        <DialogDescription>{point[0].courseTitle} · Đã học {point.filter(item => item.state === "completed").length}/{point.length} bài</DialogDescription>
+        {point.map((item, index) => {
+          const Icon = [BookOpen, Headphones, Sparkles, Trophy][index] || Star;
+          const locked = item.state === "locked" || item.state === "premium";
+          return <button key={item.id} type="button" className={`point-lesson ${item.state}`} disabled={Boolean(busy) || locked}
+            onClick={() => void start(item.id)}>
+            <Icon size={22} />
+            <span><small>Bài {index + 1} · {item.state === "completed" ? "Ôn lại" : item.state === "skipped" ? "Đã học vượt" : locked ? "Chưa mở" : "Học ngay"}</small>
+              <strong>{index === 0 ? "Khám phá chủ đề" : item.title.split(" · ")[0]}</strong>
+            </span>
+            {busy === item.id ? <Loader2 className="spin" /> : locked ? <LockKeyhole size={16} /> : item.state === "completed" ? <Check /> : <ArrowRight />}
+          </button>;
+        })}
+      </DialogContent>}
+    </Dialog>
   </>;
 }
 

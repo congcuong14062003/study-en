@@ -46,6 +46,7 @@ import { learningLanguages } from "@/lib/languages";
 import { LanguageHub } from "./language-hub";
 import { LearningRoadmap } from "./learning-roadmap";
 import { CourseJumpGate } from "./course-jump-gate";
+import { lessonPoints } from "@/lib/learning-roadmap";
 export type CourseRecord = {
   id: string;
   language: string;
@@ -69,6 +70,7 @@ export type CourseRecord = {
     title: string;
     description: string;
     order: number;
+    part?: number;
     progress?: { step: number; completed: boolean } | null;
   }[];
   _count: {
@@ -84,13 +86,10 @@ type CoursePage = PaginatedResponse<
 >;
 
 export function CourseTimeline({ course }: { course: CourseRecord }) {
-  const units = Array.from(
-    { length: Math.ceil(course.lessons.length / 6) },
-    (_, index) => course.lessons.slice(index * 6, index * 6 + 6),
-  );
+  const units = lessonPoints(course.lessons);
   const activeIndex = course.lessons.findIndex((lesson) => !lesson.progress?.completed);
   const completedCount = course.lessons.filter((l) => l.progress?.completed).length;
-  const currentUnit = activeIndex < 0 ? units.length - 1 : Math.floor(activeIndex / 6);
+  const currentUnit = activeIndex < 0 ? units.length - 1 : units.findIndex(unit => unit.includes(course.lessons[activeIndex]));
   return (
     <div className="course-path">
       <div className="journey-progress">
@@ -115,7 +114,7 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
           </summary>
           <div className="path-track">
             {lessons.map((lesson, localIndex) => {
-              const globalIndex = unitIndex * 6 + localIndex;
+              const globalIndex = course.lessons.indexOf(lesson);
               const completed = Boolean(lesson.progress?.completed);
               const active = course.enrolled && globalIndex === activeIndex;
               const icons = [BookOpen, Headphones, Mic2, PenLine, Sparkles, Star];
@@ -134,7 +133,7 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
                   </span>
                   <span className="path-node-copy">
                     <small>
-                      BÀI {lesson.order} ·{" "}
+                      BÀI {localIndex + 1}/{lessons.length} ·{" "}
                       {completed ? "ĐÃ XONG" : active ? "HỌC TIẾP" : course.enrolled ? "SẴN SÀNG" : "THAM GIA ĐỂ HỌC"}
                     </small>
                     <strong>{lesson.title}</strong>
@@ -146,7 +145,7 @@ export function CourseTimeline({ course }: { course: CourseRecord }) {
                 <Link
                   href={`/lessons/${lesson.id}`}
                   className={`path-node bend-${localIndex % 3} ${completed ? "completed" : ""} ${active ? "active" : ""}`}
-                  aria-label={`Bài ${lesson.order}: ${lesson.title}. ${completed ? "Đã hoàn thành" : active ? "Học tiếp" : "Chưa hoàn thành"}`}
+                  aria-label={`Bài ${localIndex + 1}/${lessons.length}: ${lesson.title}. ${completed ? "Đã hoàn thành" : active ? "Học tiếp" : "Chưa hoàn thành"}`}
                   key={lesson.id}
                 >
                   {node}
@@ -236,9 +235,8 @@ export function CourseCard({ course }: { course: CourseRecord }) {
   );
 }
 export function Courses({ id, userId }: { id?: string; userId?: string }) {
-  const language = useLearningLanguage();
   const [view, setView] = useState<"roadmap" | "catalog">("roadmap");
-  if (id || (language !== "en" && language !== "zh")) return <CourseCatalog id={id} userId={userId} />;
+  if (id) return <CourseCatalog id={id} userId={userId} />;
   return <>
     <div className="journey-view-tabs" role="group" aria-label="Cách xem khóa học">
       <button type="button" aria-pressed={view === "roadmap"} onClick={() => setView("roadmap")}><Flag size={16} /> Lộ trình liên tục</button>

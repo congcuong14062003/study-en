@@ -194,7 +194,7 @@ export async function adminRead(
       return db.question.findMany();
     case "lessons":
       return db.lesson.findMany({
-        orderBy: [{ courseId: "asc" }, { order: "asc" }],
+        orderBy: [{ courseId: "asc" }, { order: "asc" }, { part: "asc" }],
       });
     case "subscriptions":
       return db.subscription.findMany({

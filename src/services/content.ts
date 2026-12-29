@@ -70,8 +70,8 @@ export async function lessonData(id: string, userId: string) {
         include: {
           lessons: {
             where: { published: true },
-            orderBy: { order: "asc" },
-            select: { id: true, title: true, order: true },
+            orderBy: [{ order: "asc" }, { part: "asc" }],
+            select: { id: true, title: true, order: true, part: true },
           },
         },
       },

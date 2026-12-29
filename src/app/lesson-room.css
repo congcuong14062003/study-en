@@ -1,3 +1,24 @@
+.roadmap-stop-copy .point-meter { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0 auto; padding: 2px 6px; border-radius: 8px; background: var(--bg); }
+.point-meter i { width: 11px; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--muted) 32%, var(--bg)); }
+.point-meter i.completed { background: var(--green); }
+.point-meter i.skipped { background: var(--primary); }
+.point-meter i.current { outline: 1px solid var(--stage-accent); }
+.point-meter b { color: var(--muted); font-size: 10px; margin-left: 4px; }
+.roadmap-stop .roadmap-stop-copy strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.point-dialog .journey-mascot { display: block; width: 88px; margin: 0 auto 6px; }
+.point-dialog { text-align: center; }
+.point-lesson {
+  width: 100%; display: flex; align-items: center; gap: 16px; padding: 13px 18px;
+  text-align: left; font: inherit; margin-top: 12px; border-radius: 16px;
+  color: var(--text); background: var(--bg); border: 2px solid var(--line); border-bottom-width: 5px;
+}
+.point-lesson span { flex: 1; display: grid; gap: 3px; }
+.point-lesson small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.point-lesson.current { border-color: var(--primary); background: var(--primary-soft); }
+.point-lesson.current :is(small,svg) { color: var(--primary); }
+.point-lesson.completed svg { color: var(--green); }
+.point-lesson:disabled { opacity: .65; }
+.point-lesson:hover:not(:disabled) { transform: translateY(-2px); }
 .lesson-room {
   --edge: color-mix(in srgb, var(--text) 16%, var(--bg));
   --ink: color-mix(in srgb, var(--text) 76%, var(--bg));

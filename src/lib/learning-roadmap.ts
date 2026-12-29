@@ -25,8 +25,17 @@ export const roadmapStages: Partial<Record<LearningLanguage, readonly RoadmapSta
 
 export type RoadmapCourse = {
   id: string; title: string; level: string; premium: boolean;
-  lessons: { id: string; title: string; description: string; order: number }[];
+  lessons: { id: string; title: string; description: string; order: number; part?: number }[];
 };
+export function lessonPoints<T extends { order: number; part?: number }>(lessons: readonly T[]) {
+  const points = new Map<number, T[]>();
+  for (const lesson of [...lessons].sort((a, b) => a.order - b.order || (a.part ?? 1) - (b.part ?? 1))) {
+    const group = points.get(lesson.order) ?? [];
+    group.push(lesson);
+    points.set(lesson.order, group);
+  }
+  return [...points.values()];
+}
 const coursePriority = ["english-a1", "pronunciation-a1", "english-a2", "daily-conversation-a2", "travel-a2", "business-b1", "workplace-b1", "technology-b1", "speaking-confidence-b1", "chinese-starter", "chinese-daily-life", "chinese-food-ordering", "chinese-shopping", "chinese-directions", "chinese-travel-hotel", "chinese-social-life", "chinese-health", "chinese-study-work", "chinese-experiences", "chinese-opinions-plans"];
 
 /** A continuous view of published lessons, with stable IDs and real completion data. */
@@ -40,16 +49,16 @@ export function buildLearningRoadmap(language: LearningLanguage, courses: Roadma
     return priority(a.id) - priority(b.id) || a.id.localeCompare(b.id, "en", { numeric: true });
   });
   const orderedIds = configs.flatMap((config) => ordered.filter((course) => config.levels.includes(course.level))
-    .flatMap((course) => [...course.lessons].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)).map((lesson) => lesson.id)));
+    .flatMap((course) => lessonPoints(course.lessons).flat().map((lesson) => lesson.id)));
   const unlocked = new Set(unlockedLessonIds);
   const unlockedIndex = unlockedLessonIds.reduce((latest, id) => Math.max(latest, orderedIds.indexOf(id)), -1);
   let foundCurrent = false;
   let position = 0;
   const stages = configs.map((config) => {
     const units = ordered.filter((course) => config.levels.includes(course.level)).flatMap((course) => {
-      const lessons = [...course.lessons].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
-      return Array.from({ length: Math.ceil(lessons.length / 6) }, (_, part) => {
-        const nodes = lessons.slice(part * 6, part * 6 + 6).map((lesson) => {
+      const points = lessonPoints(course.lessons);
+      return Array.from({ length: Math.ceil(points.length / 6) }, (_, part) => {
+        const nodes = points.slice(part * 6, part * 6 + 6).flat().map((lesson) => {
           const done = completed.has(lesson.id);
           const restricted = course.premium && !premium;
           const skipped = !done && !restricted && position < unlockedIndex;

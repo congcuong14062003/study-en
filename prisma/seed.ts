@@ -13,6 +13,7 @@ import { c2Courses, c2Grammar, c2Lessons, c2Listening, c2Questions, c2Reading, c
 import { examPapers } from "./exam-content";
 import { seedChinese } from "./chinese-content";
 import { seedStarterCourses } from "./starter-courses";
+import { seedPointLessons } from "./point-lessons";
 import { seedChineseVocabulary } from "./chinese-vocabulary";
 import { seedSpeakingSamples } from "./speaking-samples";
 const db = new PrismaClient();
@@ -31,13 +32,20 @@ async function main() {
     // Retire only unchanged auto-generated padding. Preserve IDs, quizzes, attempts
     // and learner progress; admin-authored replacements are left published.
     for (const legacy of legacyLearningPathLessons(courses, baseLessons)) {
-        await db.lesson.updateMany({
+        const retired = await db.lesson.updateMany({
             where: { id: legacy.id, title: legacy.title, description: legacy.description,
                 courseId: legacy.courseId, order: legacy.order,
                 vocabularyIds: { equals: legacy.vocabularyIds }, questionIds: { equals: legacy.questionIds },
                 grammarId: legacy.grammarId, listeningId: legacy.listeningId, readingId: legacy.readingId },
             data: { published: false },
         });
+        if (retired.count) {
+            await db.lesson.updateMany({
+                where: { courseId: legacy.courseId, order: legacy.order, part: { gt: 1 },
+                    id: { in: [2, 3, 4].map(part => legacy.id + "-part-" + part) } },
+                data: { published: false },
+            });
+        }
     }
     const vocabularyImages: Record<string, string> = {
         v01: "/vocabulary/greeting.png",
@@ -83,6 +91,7 @@ async function main() {
         await db.lesson.upsert({ where: { id: lesson.id }, create: lesson, update: lesson });
         await db.quiz.upsert({ where: { id: `quiz-${lesson.id}` }, create: { id: `quiz-${lesson.id}`, title: lesson.title, lessonId: lesson.id, kind: "lesson", questionIds: lesson.questionIds }, update: { questionIds: lesson.questionIds } });
     }
+    await seedPointLessons(db);
     const placementIds = content.questions.filter((_, i) => i % 2 === 0).map(q => q.id);
     await db.quiz.upsert({ where: { id: "placement" }, create: { id: "placement", title: "Kiểm tra trình độ tiếng Anh", kind: "placement", questionIds: placementIds }, update: { questionIds: placementIds } });
     for (const skill of ["vocabulary", "grammar", "listening", "reading"]) {
