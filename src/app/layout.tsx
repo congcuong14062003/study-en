@@ -13,6 +13,7 @@ import "./globals.css";
 import "./learning-journey.css";
 import "./journey-world.css";
 import "./lesson-room.css";
+import "./workspace-garden.css";
 import { Providers } from "@/components/providers";
 import { Analytics } from "@vercel/analytics/next";
 import { siteDescription, siteName, siteTitle } from "@/lib/site";

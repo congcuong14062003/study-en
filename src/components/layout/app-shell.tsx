@@ -16,6 +16,7 @@ import { signOut } from "next-auth/react";
 import { ReminderIndicator } from "../account/study-reminder";
 import { Brand } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
+import { WorkspaceCompanion, SidebarCompanion } from "./workspace-companion";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -164,6 +165,7 @@ export function AppShell({
               {nav(communityLinks, "AI và cộng đồng")}
               <p className="nav-label">GÓC CỦA BẠN</p>
               {nav(personalLinks, "Cá nhân")}
+              <SidebarCompanion />
               {user?.role === "ADMIN" &&
                 nav(
                   [{ href: "/admin", label: "Quản trị", icon: Shield }],
@@ -206,7 +208,7 @@ export function AppShell({
           )}
         </div>
       </aside>
-      <div className="workspace">
+      <div className={`workspace${admin ? "" : " workspace-learning"}`}>
         <header className="workspace-topbar">
           <Button
             className="workspace-menu-toggle"
@@ -259,6 +261,7 @@ export function AppShell({
           </div>
         </header>
         <main className="workspace-main" id="main-content">
+          {!admin && <WorkspaceCompanion pathname={pathname} />}
           {language === "zh" &&
             ["/exams", "/placement-test", "/onboarding"].some((path) =>
               pathname.startsWith(path),
