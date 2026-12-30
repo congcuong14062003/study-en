@@ -15,12 +15,8 @@ if (!process.env.DATABASE_URL) {
 }
 
 const prismaCli = join(process.cwd(), "node_modules", "prisma", "build", "index.js");
-const tsxCli = join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
 const steps = [
   ["Apply pending migrations", prismaCli, ["migrate", "deploy"]],
-  ["Sync shared learning content", tsxCli, ["prisma/seed.ts", "--content-only"]],
-  ["Import missing vocabulary", prismaCli, ["db", "execute", "--schema", "prisma/schema.prisma", "--file", "prisma/seed-vocabulary-5000.sql"]],
-  ["Import 3,000 additional vocabulary entries", prismaCli, ["db", "execute", "--schema", "prisma/schema.prisma", "--file", "prisma/seed-vocabulary-additional-3000.sql"]],
 ];
 
 for (const [label, cli, args] of steps) {
@@ -30,6 +26,8 @@ for (const [label, cli, args] of steps) {
   }
   const status = await runProductionSyncStep(label, cli, args, {
     retryConnection: label === "Apply pending migrations",
+    env: {...process.env, DATABASE_URL: process.env.DIRECT_URL?.trim() || process.env.DATABASE_URL},
   });
   if (status !== 0) process.exit(status);
 }
+console.log("Content seed is not run during deployment. Use pnpm db:sync-content explicitly when learning content changes.");

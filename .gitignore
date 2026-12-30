@@ -3,6 +3,7 @@ node_modules/
 .env
 .env.local
 .local-db/
+.database-migration/
 *.tsbuildinfo
 test-results/
 *.log

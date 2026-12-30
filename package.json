@@ -13,6 +13,7 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:sync-content": "prisma generate && node scripts/sync-learning-content.mjs",
     "content:audit": "tsx scripts/audit-course-content.ts",
     "db:seed:exams": "tsx scripts/seed-exams.ts",
     "db:seed:chinese": "tsx scripts/seed-chinese.ts",
