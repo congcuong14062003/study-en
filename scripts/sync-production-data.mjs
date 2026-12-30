@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { runProductionSyncStep } from "./production-sync-step.mjs";
 
 const production = process.env.VERCEL_ENV === "production";
 const dryRun = process.argv.includes("--dry-run");
@@ -24,12 +24,12 @@ const steps = [
 ];
 
 for (const [label, cli, args] of steps) {
-  console.log(`${dryRun ? "Would run" : "Running"}: ${label}`);
-  if (dryRun) continue;
-  const result = spawnSync(process.execPath, [cli, ...args], { stdio: "inherit" });
-  if (result.error) {
-    console.error(result.error);
-    process.exit(1);
+  if (dryRun) {
+    console.log("Would run: " + label);
+    continue;
   }
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  const status = await runProductionSyncStep(label, cli, args, {
+    retryConnection: label === "Apply pending migrations",
+  });
+  if (status !== 0) process.exit(status);
 }
