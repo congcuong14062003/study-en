@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { JourneyMascot } from "@/components/course/journey-mascot";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -76,7 +77,7 @@ export function ReminderIndicator({ userId }: { userId: string }) {
     {due && <span className="notification-dot" title="Đến giờ học" />}
     {promptKey && <Dialog open onOpenChange={() => setPromptKey("")}>
       <DialogContent className="text-center">
-        <img className="mx-auto" src="/brand/owl-may/wave.svg" alt="" width="104" height="110" />
+        <span className="mx-auto block" style={{width:104, height:110}}><JourneyMascot pose="wave" decorative /></span>
         <DialogTitle>Để Cú Mây nhắc bạn học nhé?</DialogTitle>
         <DialogDescription>Mây sẽ nhắc khi bạn chưa học trong ngày, kể cả khi đóng tab. Bạn có thể đổi giờ hoặc tắt nhắc trong Cài đặt.</DialogDescription>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
@@ -135,7 +136,7 @@ export function DeviceReminder({ enabled }: { enabled: boolean }) {
     finally { setBusy(false); }
   }
   return <div className="mt-4 flex flex-wrap items-center gap-3">
-    <img src="/brand/owl-may/wave.svg" alt="" width="68" height="72" />
+    <span style={{width:68, height:72, flexShrink:0}}><JourneyMascot pose="wave" decorative /></span>
     <div style={{ flex: "1 1 220px" }}>
       <strong>Nhận lời nhắc từ Cú Mây</strong>
       <p className="field-help">{hint || (!enabled ? "Bật nhắc học trong ứng dụng và lưu thay đổi để nhận thông báo trình duyệt." :

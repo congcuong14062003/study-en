@@ -1,1 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 190" class="journey-mascot pose-sleepy" role="img" aria-label="Mây, chú cú tím nghỉ ngơi"><ellipse cx="90" cy="178" rx="51" ry="8" fill="#49368d" opacity=".1"></ellipse><g stroke="#49368d" stroke-width="3.5" stroke-linejoin="round"><path d="M56 165L51 176Q57 181 64 176Q71 182 77 176L73 164M107 164L103 176Q110 181 116 176Q123 182 129 176L124 164" fill="#ffc768"></path><path d="M43 104Q28 143 49 163Q63 178 90 174Q120 178 134 161Q152 139 135 104Z" fill="#8970df"></path><path d="M60 125Q90 111 120 125L123 155Q109 172 90 169Q69 172 57 155Z" fill="#e1d5fb" stroke="none"></path></g><g fill="none" stroke="#b7a0e6" stroke-width="3" stroke-linecap="round"><path d="M70 143L74 147L78 143M86 143L90 147L94 143M102 143L106 147L110 143M79 156L83 160L87 156M96 156L100 160L104 156"></path></g><g><path d="M34 67Q29 40 38 22L65 38Q90 29 115 38L142 22Q151 42 146 67Q160 100 136 119Q116 133 90 127Q61 133 42 117Q20 98 34 67Z" fill="#a18ae9" stroke="#49368d" stroke-width="3.5" stroke-linejoin="round"></path><path d="M42 39L48 54L62 46M138 39L132 54L118 46" fill="#c6b4f4"></path><path d="M90 60C67 35 37 51 38 79C38 108 65 119 90 109C115 119 142 108 142 79C143 51 113 35 90 60Z" fill="#fff5e7"></path><path d="M83 42L90 37L97 42L90 49Z" fill="#ffe29a"></path><g fill="white" stroke="#e3d6c6" stroke-width="2"><circle cx="63" cy="77" r="20"></circle><circle cx="117" cy="77" r="20"></circle></g><g fill="none" stroke="#38285b" stroke-width="4.5" stroke-linecap="round"><path d="M51 76Q63 87 75 76M105 76Q117 87 129 76"></path></g><g fill="none" stroke="#68509d" stroke-width="3" stroke-linecap="round"></g><ellipse cx="47" cy="98" rx="9" ry="4.5" fill="#f3a9c3"></ellipse><ellipse cx="133" cy="98" rx="9" ry="4.5" fill="#f3a9c3"></ellipse><path d="M80 94Q90 88 100 94L90 106Z" fill="#ffbd59" stroke="#bf7a32" stroke-width="2.5" stroke-linejoin="round"></path></g><path d="M48 117Q90 135 132 117L129 130Q90 146 51 130Z" fill="#35cfb0" stroke="#158b80" stroke-width="3" stroke-linejoin="round"></path><path d="M111 132L127 134L120 155L105 148Z" fill="#35cfb0" stroke="#158b80" stroke-width="3" stroke-linejoin="round"></path><g fill="#a18ae9" stroke="#49368d" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><path d="M44 126Q28 140 43 158Q57 153 59 136Z"></path><path d="M136 126Q152 140 137 158Q123 153 121 136Z"></path></g><g fill="none" stroke="#8970df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M148 40H158L148 52H158M160 19H173L160 33H173"></path></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 190" class="journey-mascot pose-sleepy" role="img" aria-label="Mây, chú cú tím nghỉ ngơi"><style>/* Animate the owl's parts, keeping the SVG's layout and surrounding text still. */
+.journey-mascot { --mascot-delay: 0s; }
+.sidebar-companion .journey-mascot { --mascot-delay: -1.8s; }
+.roadmap-stop:nth-child(3n) .journey-mascot { --mascot-delay: -2.6s; }
+.roadmap-stop:nth-child(3n + 1) .journey-mascot { --mascot-delay: -1.1s; }
+.journey-mascot :is(.mascot-body, .mascot-head, .mascot-eyes, .mascot-wing-left, .mascot-wing-right, .mascot-book, .mascot-scarf, .mascot-heart, .mascot-thought, .mascot-dream, .mascot-surprise, .mascot-sparkles, .mascot-shadow) { transform-box: view-box; }
+.mascot-body { transform-origin: 90px 172px; }
+.mascot-head { transform-origin: 90px 110px; }
+.mascot-eyes { transform-origin: 90px 77px; }
+.mascot-wing-left { transform-origin: 44px 134px; }
+.mascot-wing-right { transform-origin: 136px 134px; }
+.mascot-scarf { transform-origin: 118px 133px; }
+.mascot-book { transform-origin: 90px 150px; }
+.mascot-heart { transform-origin: 90px 151px; }
+.mascot-shadow { transform-origin: 90px 178px; }
+.mascot-sparkles { transform-origin: 90px 90px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey-mascot .mascot-body { animation: may-breathe 4.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot .mascot-shadow { animation: may-shadow 4.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot .mascot-head { animation: may-look 7s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot .mascot-eyes { animation: may-blink 5.8s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot .mascot-scarf { animation: may-scarf 4.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot:is(.pose-wave, .pose-wink) .mascot-wing-left { animation: may-wave 4s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot.pose-read .mascot-head { animation: may-read 5.4s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot.pose-read .mascot-book { animation: may-book 5.4s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot:is(.pose-celebrate, .pose-encourage) .mascot-eyes { animation: none; }
+  .journey-mascot.pose-celebrate .mascot-body { animation: may-hop 4.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot:is(.pose-celebrate, .pose-encourage) .mascot-wing-left { animation: may-cheer-left 3.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot:is(.pose-celebrate, .pose-encourage) .mascot-wing-right { animation: may-cheer-right 3.6s ease-in-out infinite; animation-delay: var(--mascot-delay); }
+  .journey-mascot .mascot-sparkles { animation: may-sparkle 3s ease-in-out infinite; }
+  .journey-mascot .mascot-heart { animation: may-heart 2.8s ease-in-out infinite; }
+  .journey-mascot.pose-think .mascot-head { animation: may-think 6s ease-in-out infinite; }
+  .journey-mascot .mascot-thought { animation: may-float 6s ease-in-out infinite; }
+  .journey-mascot.pose-sleepy .mascot-body { animation-duration: 6s; }
+  .journey-mascot.pose-sleepy :is(.mascot-head, .mascot-eyes) { animation: none; }
+  .journey-mascot .mascot-dream { animation: may-dream 4s ease-in-out infinite; }
+  .journey-mascot.pose-surprised .mascot-head { animation: may-peek 5s ease-in-out infinite; }
+  .journey-mascot .mascot-surprise { animation: may-sparkle 3s ease-in-out infinite; }
+}
+@keyframes may-breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.012, 1.018); } }
+@keyframes may-shadow { 0%, 100% { transform: scaleX(1); opacity: .1; } 50% { transform: scaleX(.9); opacity: .07; } }
+@keyframes may-look { 0%, 38%, 74%, 100% { transform: rotate(0); } 48%, 62% { transform: rotate(4deg); } }
+@keyframes may-blink { 0%, 40%, 44%, 88%, 92%, 100% { transform: scaleY(1); } 42%, 90% { transform: scaleY(.07); } }
+@keyframes may-wave { 0%, 45%, 92%, 100% { transform: rotate(0); } 56%, 76% { transform: rotate(18deg); } 66%, 86% { transform: rotate(-10deg); } }
+@keyframes may-scarf { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-7deg); } }
+@keyframes may-read { 0%, 100% { transform: rotate(-2deg) translateY(0); } 40%, 65% { transform: rotate(2deg) translateY(2px); } }
+@keyframes may-book { 0%, 100% { transform: rotate(-1deg); } 50% { transform: rotate(1.5deg) translateY(-1px); } }
+@keyframes may-hop { 0%, 48%, 78%, 100% { transform: translateY(0); } 55% { transform: translateY(1px) scale(1.02, .98); } 65% { transform: translateY(-7px) rotate(-2deg); } }
+@keyframes may-cheer-left { 0%, 40%, 90%, 100% { transform: rotate(0); } 52%, 76% { transform: rotate(12deg); } 64% { transform: rotate(-7deg); } }
+@keyframes may-cheer-right { 0%, 40%, 90%, 100% { transform: rotate(0); } 52%, 76% { transform: rotate(-12deg); } 64% { transform: rotate(7deg); } }
+@keyframes may-sparkle { 0%, 100% { opacity: .45; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes may-heart { 0%, 38%, 78%, 100% { transform: scale(1); } 48%, 65% { transform: scale(1.09); } 56% { transform: scale(1.02); } }
+@keyframes may-think { 0%, 30%, 82%, 100% { transform: rotate(0); } 48%, 68% { transform: rotate(6deg); } }
+@keyframes may-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes may-dream { 0% { transform: translateY(2px); opacity: .3; } 70% { transform: translateY(-5px); opacity: .9; } 100% { transform: translateY(-7px); opacity: .3; } }
+@keyframes may-peek { 0%, 38%, 72%, 100% { transform: translateY(0); } 48%, 62% { transform: translateY(-3px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .journey-mascot, .journey-mascot * { animation: none !important; transition: none !important; }
+}
+</style><ellipse class="mascot-shadow" cx="90" cy="178" rx="51" ry="8" fill="#49368d" opacity=".1"></ellipse><g class="mascot-body"><g stroke="#49368d" stroke-width="3.5" stroke-linejoin="round"><path d="M56 165L51 176Q57 181 64 176Q71 182 77 176L73 164M107 164L103 176Q110 181 116 176Q123 182 129 176L124 164" fill="#ffc768"></path><path d="M43 104Q28 143 49 163Q63 178 90 174Q120 178 134 161Q152 139 135 104Z" fill="#8970df"></path><path d="M60 125Q90 111 120 125L123 155Q109 172 90 169Q69 172 57 155Z" fill="#e1d5fb" stroke="none"></path></g><g fill="none" stroke="#b7a0e6" stroke-width="3" stroke-linecap="round"><path d="M70 143L74 147L78 143M86 143L90 147L94 143M102 143L106 147L110 143M79 156L83 160L87 156M96 156L100 160L104 156"></path></g><g class="mascot-head"><g><path d="M34 67Q29 40 38 22L65 38Q90 29 115 38L142 22Q151 42 146 67Q160 100 136 119Q116 133 90 127Q61 133 42 117Q20 98 34 67Z" fill="#a18ae9" stroke="#49368d" stroke-width="3.5" stroke-linejoin="round"></path><path d="M42 39L48 54L62 46M138 39L132 54L118 46" fill="#c6b4f4"></path><path d="M90 60C67 35 37 51 38 79C38 108 65 119 90 109C115 119 142 108 142 79C143 51 113 35 90 60Z" fill="#fff5e7"></path><path d="M83 42L90 37L97 42L90 49Z" fill="#ffe29a"></path><g class="mascot-eyes"><g fill="white" stroke="#e3d6c6" stroke-width="2"><circle cx="63" cy="77" r="20"></circle><circle cx="117" cy="77" r="20"></circle></g><g fill="none" stroke="#38285b" stroke-width="4.5" stroke-linecap="round"><path d="M51 76Q63 87 75 76M105 76Q117 87 129 76"></path></g></g><g fill="none" stroke="#68509d" stroke-width="3" stroke-linecap="round"></g><ellipse cx="47" cy="98" rx="9" ry="4.5" fill="#f3a9c3"></ellipse><ellipse cx="133" cy="98" rx="9" ry="4.5" fill="#f3a9c3"></ellipse><path d="M80 94Q90 88 100 94L90 106Z" fill="#ffbd59" stroke="#bf7a32" stroke-width="2.5" stroke-linejoin="round"></path></g></g><path d="M48 117Q90 135 132 117L129 130Q90 146 51 130Z" fill="#35cfb0" stroke="#158b80" stroke-width="3" stroke-linejoin="round"></path><path class="mascot-scarf" d="M111 132L127 134L120 155L105 148Z" fill="#35cfb0" stroke="#158b80" stroke-width="3" stroke-linejoin="round"></path><g fill="#a18ae9" stroke="#49368d" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"><g class="mascot-wing-left"><path d="M44 126Q28 140 43 158Q57 153 59 136Z"></path></g><g class="mascot-wing-right"><path d="M136 126Q152 140 137 158Q123 153 121 136Z"></path></g></g><g class="mascot-dream" fill="none" stroke="#8970df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M148 40H158L148 52H158M160 19H173L160 33H173"></path></g></g></svg>

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { JourneyMascot } from "@/components/course/journey-mascot";
 import { useState } from "react";
 import { useTheme } from "next-themes";
 import { signOut } from "next-auth/react";
@@ -296,7 +297,7 @@ export function ProfileSettings({ settings = false }: { settings?: boolean }) {
           </label>
           <DeviceReminder enabled={!!u.profile?.notificationsEnabled} />
           <div className="mt-4 flex items-center gap-3" id="email-reminders">
-            <img src="/brand/owl-may/wink.svg" alt="" width="68" height="72" />
+            <span style={{width:68, height:72, flexShrink:0}}><JourneyMascot pose="wink" decorative /></span>
             <div className="min-w-0">
               <label className="checkbox-label">
                 <input type="checkbox" name="emailReminders" defaultChecked={u.profile?.emailReminders} />
