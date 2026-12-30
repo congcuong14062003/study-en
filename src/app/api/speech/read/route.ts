@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { ApiError, checkOrigin, errorResponse, rateLimit, readJson } from "@/lib/security";
-import { voicesFor } from "@/lib/voices";
+import { providerVoice, voicesFor } from "@/lib/voices";
 
 export async function POST(request: Request) {
   try {
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const response = await fetch(url, {
       method: "POST", headers: { "Content-Type": "application/json" },
       signal: AbortSignal.timeout(28000),
-      body: JSON.stringify({ text, voice: lang + "-" + voice + "Neural" }),
+      body: JSON.stringify({ text, voice: providerVoice(lang, voice) }),
     }).catch(() => null);
     if (!response?.ok || !response.headers.get("content-type")?.startsWith("audio/mpeg"))
       throw new ApiError("Chưa tải được giọng đọc. Vui lòng thử lại.", 503);

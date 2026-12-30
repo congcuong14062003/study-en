@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { speechLanguage } from "./languages";
 import { quizClip, voicesFor } from "./voices";
+import { dialogueCast, dialogueTurns } from "./dialogue-voices";
 
 const preferences = new Map<string, string>();
 export function selectedVoice(lang: string) {
@@ -25,14 +26,17 @@ export function stopSpeech() {
 }
 
 export function speak(text: string, lang: string = speechLanguage(text), rate = 1,
-  voice = selectedVoice(lang), finish?: () => void) {
+  voice = selectedVoice(lang), finish?: () => void, castOverrides?: Record<string, string>) {
   stopSpeech();
   const controller = new AbortController();
   active = controller;
   const { signal } = controller;
   const audio = player ??= new Audio();
-  const original = quizClip(text, lang, voice);
-  const body = JSON.stringify({text, lang, voice: voice === "Quiz" ? "Aria" : voice});
+  const turns = dialogueTurns(text);
+  const cast = dialogueCast(turns, lang, castOverrides);
+  const parts = turns.length ? turns.map(t => ({ text: t.text, voice: cast[t.speaker] })) :
+    [{ text, voice }];
+  let part = 0;
   let url = "";
   let paused = false;
   let ready = false;
@@ -50,27 +54,48 @@ export function speak(text: string, lang: string = speechLanguage(text), rate = 
     controller.abort();
     toast.error("Chưa phát được âm thanh. Kiểm tra kết nối và chạm để nghe lại.");
   }
-  async function start() {
+  async function load(index: number) {
+    const {text, voice} = parts[index];
+    const original = quizClip(text, lang, voice);
+    if (original) return original;
+    const body = JSON.stringify({text, lang, voice: voice === "Quiz" ? "Aria" : voice});
     let blob = cache.get(body);
-    if (!original && !blob) {
-      // Unlock the same audio element during the tap, before waiting for the MP3.
-      audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==";
-      void audio.play().catch(() => {});
+    if (!blob) {
       const response = await fetch("/api/speech/read", {
         method: "POST", headers: { "Content-Type": "application/json" }, body, signal,
       });
       if (!response.ok) throw new Error("speech unavailable");
       blob = await response.blob();
-      if (signal.aborted) return;
+      if (signal.aborted) throw new Error("cancelled");
       if (blob.size < 500000) {
         if (cache.size >= 48) cache.delete(cache.keys().next().value!);
         cache.set(body, blob);
       }
     }
-    url = original || URL.createObjectURL(blob!);
+    return blob;
+  }
+  // Unlock once during the tap. Reuse this element across all speaking turns.
+  audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==";
+  void audio.play().catch(() => {});
+  const pending = load(0);
+  // Attach rejection immediately if a prefetch fails while a turn is playing.
+  const prefetch = (index: number) => load(index).then(value => ({value}), () => ({value: undefined}));
+  let next: ReturnType<typeof prefetch> | undefined;
+  async function start() {
+    ready = false;
+    const source = part === 0 ? await pending : (await next)?.value;
+    if (signal.aborted) return;
+    if (!source) throw new Error("speech unavailable");
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    url = typeof source === "string" ? source : URL.createObjectURL(source);
     audio.src = url;
     audio.playbackRate = rate;
-    audio.onended = () => { if (audio.ended) controller.abort(); };
+    next = part + 1 < parts.length ? prefetch(part + 1) : undefined;
+    audio.onended = () => {
+      if (!audio.ended || signal.aborted) return;
+      if (++part < parts.length) void start().catch(failed);
+      else controller.abort();
+    };
     ready = true;
     if (!paused) await audio.play().catch(() => { if (!paused) failed(); });
   }

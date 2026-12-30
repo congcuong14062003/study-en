@@ -1,6 +1,10 @@
 
 .lesson-voices { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:12px auto; font-size:13px; color:var(--muted); }
 .lesson-voices select { width:auto; max-width:125px; }
+.dialogue-voices { display:flex; flex-wrap:wrap; gap:10px; width:100%; margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.dialogue-voices small { flex-basis:100%; font-size:12px; line-height:1.6; color:var(--muted); }
+.dialogue-voices label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; font-size:13px; }
+.dialogue-voices select { width: min(210px, 100%); min-height:40px; font-size:13px; }
 .audio-button { flex-wrap:wrap; max-width:100%; }
 .audio-player-title, .audio-player-settings { flex-wrap:wrap; }
 @media(max-width:700px) {
