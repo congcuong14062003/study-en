@@ -1,0 +1,3 @@
+ALTER TABLE "ReminderDevice"
+  ADD COLUMN "retryAt" TIMESTAMP(3),
+  ADD COLUMN "attempts" INTEGER NOT NULL DEFAULT 0;

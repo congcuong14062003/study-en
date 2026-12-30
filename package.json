@@ -61,12 +61,14 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@neon/functions": "^0.12.1",
     "@tailwindcss/postcss": "^4.1.17",
     "@types/node": "^24.10.0",
     "@types/nodemailer": "^7.0.3",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "dotenv": "^17.2.3",
+    "esbuild": "^0.28.2",
     "prisma": "6.19.0",
     "tailwindcss": "^4.1.17",
     "tsx": "^4.20.6",

@@ -1,0 +1,15 @@
+{
+  "project_id": "divine-thunder-22307001",
+  "branch_id": "br-fragrant-shadow-bms20e1t",
+  "slug": "reminderclock",
+  "runtime": "nodejs24",
+  "source": "functions/reminder-clock.ts",
+  "secret_names": ["REMINDER_SCHEDULER_SECRET"],
+  "trigger": {
+    "name": "study-reminders-minute",
+    "type": "schedule",
+    "function_slug": "reminderclock",
+    "function_path": "/tick",
+    "schedule": { "cron": "* * * * *" }
+  }
+}

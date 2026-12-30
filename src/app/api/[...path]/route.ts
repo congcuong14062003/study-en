@@ -1,4 +1,5 @@
 import { manageReminder, publicKey } from "@/services/reminder-push";
+import { invalidateReminderSchedule } from "@/services/reminder-schedule";
 import { after } from "next/server";
 import { ensureDailyReminder, reminderClock } from "@/services/reminders";
 import { dispatchReminderEmails } from "@/services/reminder-email";
@@ -872,6 +873,8 @@ async function mutate(request: Request, { params }: Context) {
       default:
         throw new ApiError("API không tồn tại.", 404);
     }
+    if (resource === "profile" || resource === "admin" ||
+        (resource === "reminders" && id !== "status")) invalidateReminderSchedule();
     return Response.json(data || { ok: true });
   } catch (e) {
     return errorResponse(e);

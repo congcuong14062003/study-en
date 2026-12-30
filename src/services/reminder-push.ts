@@ -35,7 +35,7 @@ export async function manageReminder(userId: string, action: string, raw: unknow
   if (action === "enable" && input.keys && publicKey()) {
     const device = await db.reminderDevice.upsert({
       where: { endpoint: input.endpoint }, create: { ...where, ...input.keys },
-      update: { userId, ...input.keys }, select: { userId: true },
+      update: { userId, ...input.keys, retryAt: null, attempts: 0 }, select: { userId: true },
     });
     return { enabled: device.userId === userId };
   }
@@ -43,23 +43,38 @@ export async function manageReminder(userId: string, action: string, raw: unknow
   throw new ApiError("Không thể đăng ký thông báo trên thiết bị này.");
 }
 
-export async function dispatchReminders(now = new Date(), send = deliver) {
+export async function dispatchReminders(now = new Date(), send = deliver, onlyUserId?: string) {
   const date = studyDate(now);
+  const started = Date.now();
+  const available = { OR: [{ retryAt: null }, { retryAt: { lte: now } }] };
   const due = await db.reminderDevice.findMany({
-    where: { sentDate: { not: date }, user: {
+    where: { ...available, userId: onlyUserId, sentDate: { not: date }, user: {
       banned: false, profile: { notificationsEnabled: true, reminderTime: { lte: reminderClock(now) } },
       OR: [{ progress: null }, { progress: { lastStudyDate: null } }, { progress: { lastStudyDate: { not: date } } }],
-    } },
+    } }, take: 100, orderBy: { endpoint: "asc" },
   });
   for (const device of due) {
-    const message = await ensureDailyReminder(device.userId, now);
-    if (!message) continue;
+    if (Date.now() - started > 25000) break;
+    const lease = new Date(+now + 5 * 60000);
+    const attempt = device.retryAt && studyDate(device.retryAt) === date ? device.attempts + 1 : 1;
     const claim = await db.reminderDevice.updateMany({
-      where: { endpoint: device.endpoint, userId: device.userId, sentDate: device.sentDate }, data: { sentDate: date },
+      where: { ...available, endpoint: device.endpoint, userId: device.userId, sentDate: device.sentDate },
+      data: { retryAt: lease, attempts: attempt },
     });
     if (claim.count) {
-      try { await send(device, message); }
-      catch { console.warn("Study reminder delivery failed"); }
+      const where = { endpoint: device.endpoint, userId: device.userId, retryAt: lease };
+      try {
+        const message = await ensureDailyReminder(device.userId, now);
+        if (message) await send(device, message);
+        await db.reminderDevice.updateMany({ where, data: { sentDate: date, retryAt: null, attempts: 0 } });
+      } catch {
+        console.warn("Study reminder delivery failed", { attempt });
+        const midnight = new Date(Date.parse(date + "T00:00:00+07:00") + 86400000);
+        await db.reminderDevice.updateMany({ where, data: {
+          retryAt: attempt >= 3 ? midnight : new Date(+now + attempt * 5 * 60000),
+          attempts: attempt >= 3 ? 0 : attempt,
+        } });
+      }
     }
   }
 }

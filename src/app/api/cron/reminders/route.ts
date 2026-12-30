@@ -5,15 +5,19 @@ import { reminderEmail } from "@/lib/reminder-email";
 import { studyDate } from "@/services/learning";
 import { dispatchReminderEmails } from "@/services/reminder-email";
 import { dispatchReminders, publicKey } from "@/services/reminder-push";
+import { getNextReminderRun, invalidateReminderSchedule } from "@/services/reminder-schedule";
+import { runWhenReminderDue } from "@/lib/reminder-schedule";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const expected = Buffer.from(`Bearer ${secret}`);
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
-  return !!secret && supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  return [process.env.CRON_SECRET, process.env.REMINDER_SCHEDULER_SECRET].some(secret => {
+    if (!secret) return false;
+    const expected = Buffer.from(`Bearer ${secret}`);
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  });
 }
 
 // Manual diagnostics never query recipients, claim deliveries or send messages.
@@ -36,15 +40,23 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const smtp = !!(process.env.SMTP_HOST && process.env.SMTP_FROM);
-  const [email, push] = await Promise.allSettled([
-    smtp ? dispatchReminderEmails(now) : null,
-    publicKey() ? dispatchReminders(now).then(() => "done") : "disabled",
-  ]);
-  const report = {
-    email: email.status === "fulfilled" ? email.value ?? "missing SMTP configuration" : "error",
-    push: push.status === "fulfilled" ? push.value : "error",
-  };
-  console.info("Study reminder run", report);
-  const ok = smtp && email.status === "fulfilled" && !email.value?.failed && push.status === "fulfilled";
-  return Response.json(report, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  const run = await runWhenReminderDue(now, getNextReminderRun, async () => {
+    const [email, push] = await Promise.allSettled([
+      smtp ? dispatchReminderEmails(now) : null,
+      publicKey() ? dispatchReminders(now).then(() => "done") : "disabled",
+    ]);
+    const report = {
+      email: email.status === "fulfilled" ? email.value ?? "missing SMTP configuration" : "error",
+      push: push.status === "fulfilled" ? push.value : "error",
+    };
+    console.info("Study reminder run", report);
+    const ok = (!smtp || (email.status === "fulfilled" && !email.value?.failed)) && push.status === "fulfilled";
+    return { report, ok };
+  }, invalidateReminderSchedule);
+  if (run.skipped) return Response.json(run, { headers: { "Cache-Control": "no-store" } });
+  // Rebuild once after delivery. Subsequent ticks use the persistent cache, not Neon.
+  const nextRunAt = await getNextReminderRun();
+  return Response.json({ ...run.result.report, nextRunAt }, {
+    status: run.result.ok ? 200 : 503, headers: { "Cache-Control": "no-store" },
+  });
 }

@@ -1,7 +1,8 @@
 name: Study reminders
 on:
   schedule:
-    - cron: '3-58/5 * * * *'
+    # Backup only. The primary Neon Function Trigger runs every minute.
+    - cron: '7-52/15 * * * *'
   workflow_dispatch:
 permissions: {}
 concurrency: study-reminders
