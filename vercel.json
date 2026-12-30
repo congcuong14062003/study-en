@@ -1,3 +1,23 @@
 {
-  "buildCommand": "pnpm run vercel-build"
+  "services": {
+    "web": {
+      "root": ".",
+      "framework": "nextjs",
+      "buildCommand": "pnpm run vercel-build",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "speech",
+          "format": "url",
+          "env": "SPEECH_URL"
+        }
+      ]
+    },
+    "speech": {
+      "root": "speech",
+      "runtime": "container",
+      "entrypoint": "Dockerfile"
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "web" } }]
 }
