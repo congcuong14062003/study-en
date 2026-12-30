@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { speechLanguage } from "./languages";
 import { quizClip, voicesFor } from "./voices";
 import { dialogueCast, dialogueTurns } from "./dialogue-voices";
+import { dialogueWav, seekPosition } from "./audio-timeline";
 
 const preferences = new Map<string, string>();
 export function selectedVoice(lang: string) {
@@ -25,8 +26,13 @@ export function stopSpeech() {
   active?.abort();
 }
 
+export type PlaybackProgress = {
+  position: number; duration: number;
+  status: "loading" | "playing" | "paused" | "ended" | "stopped";
+};
 export function speak(text: string, lang: string = speechLanguage(text), rate = 1,
-  voice = selectedVoice(lang), finish?: () => void, castOverrides?: Record<string, string>) {
+  voice = selectedVoice(lang), finish?: () => void, castOverrides?: Record<string, string>,
+  progress?: (state: PlaybackProgress) => void) {
   stopSpeech();
   const controller = new AbortController();
   active = controller;
@@ -34,19 +40,25 @@ export function speak(text: string, lang: string = speechLanguage(text), rate = 
   const audio = player ??= new Audio();
   const turns = dialogueTurns(text);
   const cast = dialogueCast(turns, lang, castOverrides);
-  const parts = turns.length ? turns.map(t => ({ text: t.text, voice: cast[t.speaker] })) :
-    [{ text, voice }];
-  let part = 0;
+  const parts = turns.length ? turns.map(t => ({ text: t.text, voice: cast[t.speaker] })) : [{ text, voice }];
   let url = "";
   let paused = false;
   let ready = false;
+  let wantedPosition = 0;
+  let speed = rate;
+  let status: PlaybackProgress["status"] = "loading";
+  const duration = () => ready && Number.isFinite(audio.duration) ? audio.duration : 0;
+  const notify = () => progress?.({ position: ready ? audio.currentTime : 0, duration: duration(), status });
   signal.onabort = () => {
-    audio.onended = null;
+    audio.onended = audio.onerror = audio.ontimeupdate = audio.onloadedmetadata = audio.onplaying = audio.onpause = null;
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
-    if (url) URL.revokeObjectURL(url);
-    active = undefined;
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
+    if (active === controller) active = undefined;
+    ready = false;
+    status = "stopped";
+    notify();
     finish?.();
   };
   function failed() {
@@ -54,14 +66,13 @@ export function speak(text: string, lang: string = speechLanguage(text), rate = 
     controller.abort();
     toast.error("Chưa phát được âm thanh. Kiểm tra kết nối và chạm để nghe lại.");
   }
-  async function load(index: number) {
+  async function load(index: number): Promise<Blob> {
     const {text, voice} = parts[index];
     const original = quizClip(text, lang, voice);
-    if (original) return original;
     const body = JSON.stringify({text, lang, voice: voice === "Quiz" ? "Aria" : voice});
-    let blob = cache.get(body);
+    let blob = cache.get(original || body);
     if (!blob) {
-      const response = await fetch("/api/speech/read", {
+      const response = original ? await fetch(original, {signal}) : await fetch("/api/speech/read", {
         method: "POST", headers: { "Content-Type": "application/json" }, body, signal,
       });
       if (!response.ok) throw new Error("speech unavailable");
@@ -69,43 +80,85 @@ export function speak(text: string, lang: string = speechLanguage(text), rate = 
       if (signal.aborted) throw new Error("cancelled");
       if (blob.size < 500000) {
         if (cache.size >= 48) cache.delete(cache.keys().next().value!);
-        cache.set(body, blob);
+        cache.set(original || body, blob);
       }
     }
     return blob;
   }
-  // Unlock once during the tap. Reuse this element across all speaking turns.
+  // Unlock the element during the tap, before preparing the complete timeline.
   audio.src = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==";
   void audio.play().catch(() => {});
-  const pending = load(0);
-  // Attach rejection immediately if a prefetch fails while a turn is playing.
-  const prefetch = (index: number) => load(index).then(value => ({value}), () => ({value: undefined}));
-  let next: ReturnType<typeof prefetch> | undefined;
-  async function start() {
-    ready = false;
-    const source = part === 0 ? await pending : (await next)?.value;
+  const context = turns.length ? new AudioContext() : undefined;
+  notify();
+  async function prepare() {
+    let blob: Blob;
+    if (!context) blob = await load(0);
+    else {
+      try {
+        const tracks: AudioBuffer[] = new Array(parts.length);
+        let cursor = 0;
+        // Bound requests and decoding so longer conversations do not flood the service.
+        await Promise.all(Array.from({length: Math.min(3, parts.length)}, async () => {
+          while (cursor < parts.length) {
+            const index = cursor++;
+            const item = await load(index);
+            if (signal.aborted) return;
+            tracks[index] = await context.decodeAudioData(await item.arrayBuffer());
+          }
+        }));
+        if (signal.aborted) return;
+        blob = dialogueWav(tracks);
+      } finally { await context.close(); }
+    }
     if (signal.aborted) return;
-    if (!source) throw new Error("speech unavailable");
-    if (url.startsWith("blob:")) URL.revokeObjectURL(url);
-    url = typeof source === "string" ? source : URL.createObjectURL(source);
-    audio.src = url;
-    audio.playbackRate = rate;
-    next = part + 1 < parts.length ? prefetch(part + 1) : undefined;
-    audio.onended = () => {
-      if (!audio.ended || signal.aborted) return;
-      if (++part < parts.length) void start().catch(failed);
-      else controller.abort();
+    url = URL.createObjectURL(blob);
+    audio.onloadedmetadata = () => {
+      ready = true;
+      audio.currentTime = seekPosition(wantedPosition, duration());
+      audio.playbackRate = speed;
+      status = paused ? "paused" : "playing";
+      notify();
     };
-    ready = true;
+    audio.ontimeupdate = notify;
+    audio.onplaying = () => { status = "playing"; notify(); };
+    audio.onpause = () => { if (!audio.ended && ready) { status = "paused"; notify(); } };
+    audio.onended = () => { status = "ended"; paused = true; notify(); finish?.(); };
+    audio.onerror = failed;
+    audio.src = url;
+    audio.playbackRate = speed;
+    audio.load();
     if (!paused) await audio.play().catch(() => { if (!paused) failed(); });
   }
-  void start().catch(failed);
+  void prepare().catch(failed);
   return {
+    get active() { return !signal.aborted; },
     stop: () => controller.abort(),
-    pause() { paused = true; if (!signal.aborted) audio.pause(); },
+    pause() { paused = true; if (!signal.aborted) { audio.pause(); if (ready) status = "paused"; notify(); } },
     resume() {
       paused = false;
-      if (ready && !signal.aborted) void audio.play().catch(failed);
-    }
+      if (ready && !signal.aborted) {
+        if (audio.ended) audio.currentTime = 0;
+        void audio.play().catch(failed);
+      }
+    },
+    setRate(value: number) {
+      if (signal.aborted || !Number.isFinite(value) || value <= 0) return;
+      speed = value;
+      if (ready) audio.playbackRate = speed;
+    },
+    seek(seconds: number) {
+      if (signal.aborted) return;
+      wantedPosition = seconds;
+      if (ready) {
+        audio.currentTime = seekPosition(seconds, duration());
+        if (status === "ended") status = "paused";
+        notify();
+      }
+    },
+    skip(seconds: number) {
+      if (!signal.aborted && ready) {
+        this.seek(audio.currentTime + seconds);
+      }
+    },
   };
 }
