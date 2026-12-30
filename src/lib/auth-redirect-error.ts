@@ -3,7 +3,7 @@ export function authRedirectErrorMessage(code: string | null): string {
     case null:
       return "";
     case "OAuthAccountNotLinked":
-      return "Các phương thức đăng nhập là những tài khoản riêng, không thể gộp với phiên hiện tại. Hãy đăng xuất rồi chọn tài khoản Google hoặc Facebook bạn muốn dùng.";
+      return "Tài khoản Google vừa chọn chưa khớp với tài khoản hoặc phiên đăng nhập trên web. Bấm Tiếp tục với Google để chọn lại tài khoản. Bạn cũng có thể đăng nhập bằng email và mật khẩu đã đăng ký.";
     case "AccessDenied":
       return "Không thể đăng nhập với tài khoản này. Nếu bạn đã đăng ký bằng email nhưng chưa xác thực, hãy xác thực email trước.";
     case "OAuthSignin":

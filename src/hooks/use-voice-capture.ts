@@ -1,4 +1,5 @@
 "use client";
+import { stopSpeech } from "@/lib/read-aloud";
 import { useEffect, useRef, useState } from "react";
 import { createPronunciationRecorder, emptyPronunciationCapture } from "@/lib/pronunciation-recorder";
 export function useVoiceCapture(locale: string, recognize = true) {
@@ -22,7 +23,7 @@ export function useVoiceCapture(locale: string, recognize = true) {
   const pending = capture.phase === "requesting" || capture.phase === "finishing";
   function start() {
     if (!supported || recording || pending) return;
-    attempt.current?.dispose(); playback.current?.pause(); window.speechSynthesis?.cancel();
+    attempt.current?.dispose(); playback.current?.pause(); stopSpeech();
     setCapture(emptyPronunciationCapture());
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     attempt.current = createPronunciationRecorder(locale, {

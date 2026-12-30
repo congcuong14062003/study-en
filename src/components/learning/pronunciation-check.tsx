@@ -1,5 +1,6 @@
 "use client";
 
+import { stopSpeech } from "@/lib/read-aloud";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, RotateCcw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ function PronunciationAttempt({ text, locale }: { text: string; locale: string }
     if (!support?.microphone || locked) return;
     attempt.current?.dispose();
     playback.current?.pause();
-    window.speechSynthesis?.cancel();
+    stopSpeech();
     setCapture(emptyPronunciationCapture());
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     attempt.current = createPronunciationRecorder(locale, {

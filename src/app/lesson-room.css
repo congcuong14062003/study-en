@@ -1,3 +1,13 @@
+
+.lesson-voices { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px; margin:12px auto; font-size:13px; color:var(--muted); }
+.lesson-voices select { width:auto; max-width:125px; }
+.audio-button { flex-wrap:wrap; max-width:100%; }
+.audio-player-title, .audio-player-settings { flex-wrap:wrap; }
+@media(max-width:700px) {
+  .audio-voice-select, .audio-rate-select, .audio-player-settings select { min-height:38px; font-size:13px; }
+  .lesson-voices select { padding:6px; }
+  .audio-player-settings { margin-left:0; }
+}
 .roadmap-stop-copy .point-meter { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0 auto; padding: 2px 6px; border-radius: 8px; background: var(--bg); }
 .point-meter i { width: 11px; height: 5px; border-radius: 5px; background: color-mix(in srgb, var(--muted) 32%, var(--bg)); }
 .point-meter i.completed { background: var(--green); }

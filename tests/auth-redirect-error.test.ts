@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { authRedirectErrorMessage } from "../src/lib/auth-redirect-error";
 
-test("explains that OAuth accounts are separate", () => {
+test("offers account selection or password login for an account conflict", () => {
   assert.match(
     authRedirectErrorMessage("OAuthAccountNotLinked"),
-    /tài khoản riêng.*đăng xuất/i,
+    /Google.*chọn lại tài khoản.*email và mật khẩu/i,
   );
+  assert.doesNotMatch(authRedirectErrorMessage("OAuthAccountNotLinked"), /tài khoản riêng|không thể gộp|Facebook/i);
 });
 
 test("does not expose arbitrary error query parameters", () => {

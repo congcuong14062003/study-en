@@ -79,7 +79,7 @@ function Catalog() {
           <option value="all">Tất cả mức độ</option>{Object.entries(examLevelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
       </div>
-      <p className="field-help exam-note">Bộ đề luyện tập rút gọn do Study To Master biên soạn. Điểm là số câu đúng và tỷ lệ chính xác, không quy đổi thành điểm TOEIC hoặc band IELTS chính thức. Bài nghe mẫu dùng giọng đọc của trình duyệt.</p>
+      <p className="field-help exam-note">Bộ đề luyện tập rút gọn do Study To Master biên soạn. Điểm là số câu đúng và tỷ lệ chính xác, không quy đổi thành điểm TOEIC hoặc band IELTS chính thức. Bài nghe mẫu dùng giọng đọc AI trực tuyến.</p>
       {startError && <p className="error-message" role="alert">{startError}</p>}
       {papers.length ? <div className="exam-paper-grid">{papers.map((paper) => {
         const active = data.active.find((attempt) => attempt.paperId === paper.id && attempt.mode === mode);

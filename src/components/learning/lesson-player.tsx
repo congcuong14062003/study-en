@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { stopSpeech } from "@/lib/read-aloud";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -35,7 +36,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { ReadingContent } from "./content-library";
-import { MediaAudioPlayer } from "./audio-player";
+import { VoiceSelect, MediaAudioPlayer } from "./audio-player";
 import { SpeakingRecorder } from "./speaking";
 import { hasListeningGap, ListeningCloze, MiniWriting, ReadingQuestion, SentenceBuilder, WordMatch } from "./lesson-activities";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
@@ -67,7 +68,7 @@ export function LessonPlayer({ id }: { id: string }) {
   useEffect(() => {
     react(null);
     window.scrollTo({ top: 0, behavior: "instant" });
-    return () => window.speechSynthesis?.cancel();
+    return () => stopSpeech();
   }, [step]);
   const session = useRef<string | null>(null);
   useEffect(() => {
@@ -244,6 +245,7 @@ export function LessonPlayer({ id }: { id: string }) {
             </nav>}
           </div>
         </details>
+        <div className="lesson-voices">Giọng AI <VoiceSelect lang={learningLanguages[language].speech} /> <span>Việt</span><VoiceSelect lang="vi-VN" /></div>
         <div className={`lesson-coach ${reaction || ""}`}>
           <JourneyMascot key={pose} pose={pose} />
           <div><h1>{prompts[step]}</h1><p role="status">{tip}</p></div>

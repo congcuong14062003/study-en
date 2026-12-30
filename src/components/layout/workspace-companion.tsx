@@ -1,3 +1,6 @@
+import { VoiceSelect } from "@/components/learning/audio-player";
+import { useLearningLanguage } from "@/components/learning/language-switcher";
+import { learningLanguages } from "@/lib/languages";
 import { BookOpen, Sparkles, Star } from "lucide-react";
 import { JourneyMascot, type MascotPose } from "@/components/course/journey-mascot";
 
@@ -33,6 +36,7 @@ const scenes: Record<string, Scene> = {
 };
 
 export function WorkspaceCompanion({ pathname }: { pathname: string }) {
+  const language = useLearningLanguage();
   const scene = scenes[pathname.split("/")[1]] ?? scenes.dashboard;
   return (
     <aside className={`workspace-companion companion-${scene.tone}`} aria-label="Cú Mây đồng hành">
@@ -40,6 +44,8 @@ export function WorkspaceCompanion({ pathname }: { pathname: string }) {
         <span className="companion-eyebrow"><Sparkles size={13} aria-hidden="true" /> CÙNG CÚ MÂY HỌC MỖI NGÀY</span>
         <strong>{scene.title}</strong>
         <p>{scene.message}</p>
+        {/^\/(pronunciation|ai-tutor|reading|settings|quiz)(\/|$)/.test(pathname) &&
+          <label className="lesson-voices" style={{justifyContent:"start"}}>Giọng AI <VoiceSelect lang={pathname === "/pronunciation" && language === "en" ? "en-GB" : learningLanguages[language].speech} /></label>}
       </div>
       <div className="companion-scene" aria-hidden="true">
         <span className="companion-orbit" />

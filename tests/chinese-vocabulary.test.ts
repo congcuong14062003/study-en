@@ -6,7 +6,7 @@ import type { PrismaClient } from "@prisma/client";
 import data from "../prisma/data/chinese-vocabulary-3000.json";
 import { chineseTopics } from "../prisma/chinese-content";
 import { seedChineseVocabulary } from "../prisma/chinese-vocabulary";
-import { speak } from "../src/components/learning/audio-player";
+import { quizClip, voicesFor } from "../src/lib/voices";
 import { normalizeChineseReading } from "../src/lib/chinese-pinyin";
 
 test("3,000 additional Chinese words have Vietnamese meanings, Pinyin and token-matched examples", () => {
@@ -56,32 +56,10 @@ test("Chinese import is repeat-safe and never overwrites a saved/admin-edited wo
   assert.equal(stored.get(data[0].word)?.meaning, "Custom edited meaning");
 });
 
-test("example speech reads the whole sentence in English/Chinese and respects slow speed", () => {
-  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const originalUtterance = Object.getOwnPropertyDescriptor(globalThis, "SpeechSynthesisUtterance");
-  const spoken: { text: string; lang: string; rate: number; voice: { lang: string } }[] = [];
-  let cancellations = 0;
-  try {
-    Object.defineProperty(globalThis, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
-    Object.defineProperty(globalThis, "window", { configurable: true, value: { speechSynthesis: {
-      cancel() { cancellations++; }, speak(utterance: typeof spoken[number]) { spoken.push(utterance); },
-      getVoices() { return [
-        { lang: "en-US", name: "English Ava", voiceURI: "en", localService: true },
-        { lang: "zh-CN", name: "Chinese Xiaoxiao", voiceURI: "zh", localService: true },
-      ]; },
-    } } });
-    speak("I would like a cup of tea.");
-    speak("我想喝一杯茶。", undefined, 0.75);
-    assert.equal(spoken[0].text, "I would like a cup of tea.");
-    assert.equal(spoken[0].lang, "en-US");
-    assert.equal(spoken[0].voice.lang, "en-US");
-    assert.equal(spoken[1].text, "我想喝一杯茶。");
-    assert.equal(spoken[1].lang, "zh-CN");
-    assert.equal(spoken[1].voice.lang, "zh-CN");
-    assert.equal(spoken[1].rate, 0.75);
-    assert.equal(cancellations, 2);
-  } finally {
-    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow); else Reflect.deleteProperty(globalThis, "window");
-    if (originalUtterance) Object.defineProperty(globalThis, "SpeechSynthesisUtterance", originalUtterance); else Reflect.deleteProperty(globalThis, "SpeechSynthesisUtterance");
-  }
+test("quiz recordings only override the matching US quiz voice", () => {
+  assert.equal(quizClip("My pillow is soft.", "en-US", "Quiz"), "/quiz-voice/1.mp3");
+  assert.equal(quizClip("pillow", "en-US", "Jenny"), undefined);
+  assert.equal(quizClip("pillow", "en-GB", "Quiz"), undefined);
+  for (const lang of ["en-US", "en-GB", "zh-CN", "vi-VN", "ja-JP", "ko-KR"])
+    assert.ok(voicesFor(lang).length >= 2);
 });

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect } from "react";
-import { signIn } from "next-auth/react";
+import { getSession, signIn, signOut } from "next-auth/react";
 import {
   ArrowRight,
   BookOpen,
@@ -59,6 +59,25 @@ export function AuthForm({
       }
     }
     return "/dashboard";
+  }
+  async function loginWithGoogle() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      // This is a sign-in screen. End the previous app session before selecting
+      // a Google identity so NextAuth does not treat this as account linking.
+      if (await getSession()) {
+        await signOut({ redirect: false });
+        if (await getSession()) {
+          throw new Error("Chưa thể kết thúc phiên đăng nhập cũ. Hãy tải lại trang rồi thử lại.");
+        }
+      }
+      await signIn("google", { callbackUrl: loginDestination() }, { prompt: "select_account" });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Chưa thể đăng nhập Google. Vui lòng thử lại.");
+      setBusy(false);
+    }
   }
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -212,10 +231,10 @@ export function AuthForm({
                 {config.google && (
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      signIn("google", { callbackUrl: loginDestination() })
-                    }
+                    disabled={busy}
+                    onClick={loginWithGoogle}
                   >
+                    {busy && <Loader2 size={16} className="animate-spin" />}
                     Tiếp tục với Google
                   </Button>
                 )}

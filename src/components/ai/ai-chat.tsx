@@ -1,6 +1,7 @@
 "use client";
 import { useLearningLanguage } from "@/components/learning/language-switcher";
 import { learningLanguages } from "@/lib/languages";
+import { stopSpeech } from "@/lib/read-aloud";
 import { useEffect, useRef, useState } from "react";
 import {
   Coffee,
@@ -84,7 +85,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages, busy]);
-  useEffect(() => () => { chatRequest.current?.abort(); recognition.current?.abort(); window.speechSynthesis?.cancel(); }, []);
+  useEffect(() => () => { chatRequest.current?.abort(); recognition.current?.abort(); stopSpeech(); }, []);
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const text = message.trim();
@@ -154,7 +155,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
     }
   }
   function newChat() {
-    recognition.current?.abort(); window.speechSynthesis?.cancel();
+    recognition.current?.abort(); stopSpeech();
     setConversationId(undefined);
     setMessages([]);
     setMessage("");
@@ -371,7 +372,7 @@ export function AIChat({ voiceMode = false }: { voiceMode?: boolean }) {
             </p>
           )}
           {voiceMode && <>
-            <label className="voice-autoplay"><input type="checkbox" checked={autoSpeak} onChange={(event) => { setAutoSpeak(event.target.checked); if (!event.target.checked) window.speechSynthesis?.cancel(); }} /> AI tự đọc câu trả lời</label>
+            <label className="voice-autoplay"><input type="checkbox" checked={autoSpeak} onChange={(event) => { setAutoSpeak(event.target.checked); if (!event.target.checked) stopSpeech(); }} /> AI tự đọc câu trả lời</label>
             <VoiceMessageInput locale={learningLanguages[language].speech} disabled={busy || !status?.configured} onActive={setVoiceActive} onUse={setMessage} />
           </>}
           <form className="chat-composer" onSubmit={send}>

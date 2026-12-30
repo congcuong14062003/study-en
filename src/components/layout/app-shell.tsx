@@ -15,6 +15,8 @@ import {
 import { signOut } from "next-auth/react";
 import { ReminderIndicator } from "../account/study-reminder";
 import { Brand } from "./brand";
+import { VoiceSelect } from "@/components/learning/audio-player";
+import { stopSpeech } from "@/lib/read-aloud";
 import { ThemeToggle } from "./theme-toggle";
 import { WorkspaceCompanion, SidebarCompanion } from "./workspace-companion";
 import { Button } from "@/components/ui/button";
@@ -89,6 +91,7 @@ export function AppShell({
   }, []);
   useEffect(() => {
     setMobileOpen(false);
+    return stopSpeech;
   }, [pathname]);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 701px)");
@@ -326,6 +329,7 @@ export function AppShell({
             <strong>{user?.name || "Khách tham quan"}</strong>
             <span>{accountLabel}</span>
           </div>
+          {!admin && <label className="lesson-voices">Giọng AI <VoiceSelect lang={pathname === "/pronunciation" && language === "en" ? "en-GB" : learningLanguages[language].speech} /></label>}
           {admin ? (
             <>
               {nav(adminLinks, "Quản trị trên di động", true)}

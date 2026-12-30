@@ -6,80 +6,22 @@ import { toast } from "sonner";
 import { speechLanguage } from "@/lib/languages";
 import { useLearningLanguage } from "./language-switcher";
 
-function languageVoices(lang: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window))
-    return [];
-  return window.speechSynthesis
-    .getVoices()
-    .filter((voice) => voice.lang.toLowerCase().startsWith(lang.split("-")[0].toLowerCase()))
-    .sort((a, b) =>
-      `${a.lang} ${a.name}`.localeCompare(`${b.lang} ${b.name}`),
-    );
-}
+import { useSyncExternalStore } from "react";
+import { speak, chooseVoice, selectedVoice } from "@/lib/read-aloud";
+import { voicesFor } from "@/lib/voices";
+export { speak };
 
-function useLanguageVoices(lang: string) {
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  useEffect(() => {
-    if (!("speechSynthesis" in window)) return;
-    const load = () => setVoices(languageVoices(lang));
-    load();
-    window.speechSynthesis.addEventListener("voiceschanged", load);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", load);
-  }, [lang]);
-  return voices;
+function subscribe(update: () => void) {
+  window.addEventListener("study-voice", update);
+  return () => window.removeEventListener("study-voice", update);
 }
-
-function voiceLabel(voice: SpeechSynthesisVoice) {
-  return `${voice.name.replace(/Microsoft |Google |Apple /gi, "")} · ${voice.lang}`;
-}
-
-function matchingVoice(voices: SpeechSynthesisVoice[], voiceURI?: string) {
-  return voices.find((voice) => voice.voiceURI === voiceURI);
-}
-
-/** Prefer natural-sounding voices for the requested language, without forcing an English voice onto Han text. */
-function defaultVoice(
-  voices: SpeechSynthesisVoice[],
-  lang: string,
-  voiceURI?: string,
-) {
-  const selected = matchingVoice(voices, voiceURI);
-  if (selected) return selected;
-  const sameLanguage = voices.filter((voice) => voice.lang === lang);
-  const sameLocale = sameLanguage.length
-    ? sameLanguage
-    : voices.filter((voice) =>
-        voice.lang.startsWith(lang.split("-")[0]),
-      );
-  const friendlyVoice = /aria|ava|emma|jenny|libby|sonia|sara|hazel|zira|samantha|female|xiaoxiao|huihui|yaoyao/i;
-  return (
-    sameLocale.find((voice) => friendlyVoice.test(voice.name)) ||
-    sameLocale.find((voice) => voice.localService) ||
-    sameLocale[0]
-  );
-}
-
-export function speak(
-  text: string,
-  lang: string = speechLanguage(text),
-  rate = 1,
-  voiceURI?: string,
-) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    toast.error("Trình duyệt này chưa hỗ trợ đọc văn bản.");
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = rate;
-  const voices = languageVoices(lang);
-  const voice = defaultVoice(voices, lang, voiceURI);
-  if (voice) u.voice = voice;
-  u.onerror = (event) => {
-    if (!["interrupted", "canceled"].includes(event.error)) toast.error("Không phát được giọng đọc. Hãy kiểm tra giọng ngôn ngữ đã cài trên trình duyệt/hệ điều hành.");
-  };
-  window.speechSynthesis.speak(u);
+export function VoiceSelect({lang}: {lang: string}) {
+  const voice = useSyncExternalStore(subscribe, () => selectedVoice(lang), () => "");
+  return <select className="audio-voice-select" aria-label={"Chọn giọng đọc " + lang}
+    value={voice} onChange={event => chooseVoice(lang, event.target.value)}>
+    {lang === "en-US" && <option value="Quiz">Quiz · Aria</option>}
+    {voicesFor(lang).map(name => <option key={name}>{name}</option>)}
+  </select>;
 }
 export function AudioButton({
   text,
@@ -92,38 +34,20 @@ export function AudioButton({
 }) {
   const language = useLearningLanguage();
   lang = lang || speechLanguage(text, language);
-  const voices = useLanguageVoices(lang);
-  const [voiceURI, setVoiceURI] = useState("");
+
   const [rate, setRate] = useState(1);
   return (
     <span className="audio-button">
       <Button
         variant="ghost"
         size={label ? "sm" : "icon"}
-        onClick={() => speak(text, lang, rate, voiceURI)}
+        onClick={() => speak(text, lang, rate)}
         aria-label={label || `Nghe phát âm ${text}`}
       >
         <Volume2 size={18} />
         {label}
       </Button>
-      {voices.length > 1 && (
-        <select
-          className="audio-voice-select"
-          value={voiceURI}
-          onChange={(event) => setVoiceURI(event.target.value)}
-          aria-label="Chọn giọng đọc"
-          title="Chọn giọng đọc"
-        >
-          <option value="">
-            Mặc định dịu · {defaultVoice(voices, lang)?.name || lang}
-          </option>
-          {voices.map((voice) => (
-            <option key={voice.voiceURI} value={voice.voiceURI}>
-              {voiceLabel(voice)}
-            </option>
-          ))}
-        </select>
-      )}
+      <VoiceSelect lang={lang} />
       <select
         className="audio-rate-select"
         value={rate}
@@ -254,56 +178,27 @@ export function AudioPlayer({
     [translated, setTranslated] = useState(false);
   const language = useLearningLanguage();
   const lang = speechLanguage(text, language);
-  const voices = useLanguageVoices(lang);
-  const [voiceURI, setVoiceURI] = useState("");
-  const utterance = useRef<SpeechSynthesisUtterance | null>(null);
-  useEffect(
-    () => () => {
-      window.speechSynthesis?.cancel();
-    },
-    [],
-  );
+
+  const current = useRef<ReturnType<typeof speak> | null>(null);
+  useEffect(() => () => current.current?.stop(), [text, lang]);
+  function replay() {
+    current.current?.stop();
+    setPlaying(false);
+    setPaused(false);
+  }
   function play() {
-    if (!("speechSynthesis" in window)) {
-      toast.error(
-        "Trình duyệt chưa hỗ trợ giọng đọc. Bạn có thể đọc transcript bên dưới.",
-      );
-      setTranscript(true);
-      return;
-    }
     if (playing) {
-      window.speechSynthesis.pause();
+      current.current?.pause();
       setPlaying(false);
       setPaused(true);
       return;
     }
-    if (paused) {
-      window.speechSynthesis.resume();
-      setPlaying(true);
-      setPaused(false);
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = speed;
-    const voice = defaultVoice(voices, lang, voiceURI);
-    if (voice) u.voice = voice;
-    u.onend = () => {
+    if (paused) current.current?.resume();
+    else current.current = speak(text, lang, speed, undefined, () => {
       setPlaying(false);
       setPaused(false);
-    };
-    u.onerror = () => {
-      setPlaying(false);
-      setPaused(false);
-    };
-    utterance.current = u;
-    window.speechSynthesis.speak(u);
+    });
     setPlaying(true);
-  }
-  function replay() {
-    window.speechSynthesis?.cancel();
-    setPlaying(false);
     setPaused(false);
   }
   return (
@@ -314,32 +209,10 @@ export function AudioPlayer({
         </span>
         <div>
           <h3>{title}</h3>
-          <p>
-            {defaultVoice(voices, lang, voiceURI)
-              ? voiceLabel(defaultVoice(voices, lang, voiceURI)!)
-              : `Giọng đọc tự động · ${lang}`}
-          </p>
+          <p>Giọng AI · {lang}</p>
         </div>
         <div className="audio-player-settings">
-          {voices.length > 1 && (
-            <select
-              aria-label="Chọn giọng đọc"
-              value={voiceURI}
-              onChange={(event) => {
-                setVoiceURI(event.target.value);
-                replay();
-              }}
-            >
-              <option value="">
-                Mặc định dịu · {defaultVoice(voices, lang)?.name || lang}
-              </option>
-              {voices.map((voice) => (
-                <option key={voice.voiceURI} value={voice.voiceURI}>
-                  {voiceLabel(voice)}
-                </option>
-              ))}
-            </select>
-          )}
+          <VoiceSelect lang={lang} />
           <select
             aria-label="Tốc độ nghe"
             value={speed}
