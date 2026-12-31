@@ -192,7 +192,6 @@ export function ReadingContent({ article }: { article: ReadingArticle }) {
             Rê chuột hoặc chạm vào từ để nghe và xem nghĩa. Chạm từ trong thư viện để xem chi tiết và lưu ôn tập.
           </span>
           <div className="flex-row">
-            <AudioButton text={article.body} label="Nghe bài đọc" />
             <Button
               variant="outline"
               size="sm"
@@ -202,6 +201,7 @@ export function ReadingContent({ article }: { article: ReadingArticle }) {
             </Button>
           </div>
         </div>
+        <AudioButton text={article.body} label="Nghe bài đọc" />
         <article className="reading-body">
           {translated ? article.translation : (
             <InteractiveReadingText

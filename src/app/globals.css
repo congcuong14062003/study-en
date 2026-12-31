@@ -3938,12 +3938,19 @@ input[type="checkbox"] {
 }
 .audio-player {
   padding: 12px 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .audio-player-title {
   display: flex;
   align-items: center;
   gap: 13px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
+.audio-player-title > div:not(.audio-player-settings) { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.audio-player-title > .icon-box { flex-shrink: 0; }
 .audio-player-title h3 {
   font-size: 16px;
 }
@@ -3956,6 +3963,9 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
 }
 .audio-player-settings select {
   width: 74px;
@@ -3975,6 +3985,9 @@ input[type="checkbox"] {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
 }
 .word-example > .audio-button { display: flex; flex-wrap: wrap; font-size: 12px; gap: 6px; color: var(--text); margin-block: 8px; }
 .vocabulary-data-notice { display: block; margin-bottom: 20px; font-size: 12px; }
@@ -4003,7 +4016,7 @@ input[type="checkbox"] {
 .audio-wave > i {
   width: 5px;
   flex-shrink: 1;
-  min-width: 2px;
+  min-width: 0;
   border-radius: 5px;
   background: #b6abde;
   opacity: 0.8;
@@ -4039,6 +4052,7 @@ input[type="checkbox"] {
   font-size: 14px;
   white-space: pre-line;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 @keyframes wave {
   from {
@@ -6948,7 +6962,12 @@ tbody > tr:hover {
 }
 .reading-surface {
   box-shadow: 0 18px 50px #292d500a;
+  min-width: 0;
+  max-width: 100%;
 }
+.reading-tools { flex-wrap: wrap; min-width: 0; }
+.reading-tools > .muted { flex: 1 1 240px; min-width: 0; }
+.reading-surface > .audio-player { margin-bottom: 20px; }
 .reading-tools > .flex-row {
   flex-wrap: wrap;
 }
@@ -7010,6 +7029,19 @@ tbody > tr:hover {
   .reading-tools > .flex-row > .btn {
     flex: 1;
   }
+  .audio-player-settings { flex-basis: 100%; margin-left: 0; }
+  .audio-controls > .btn-sm { font-size: 12px; min-height: 44px; }
+  .btn:not(.btn-icon) {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .btn > svg { flex-shrink: 0; }
+  .reading-coach > div { min-width: 0; }
+  .reading-coach .icon-box { flex-shrink: 0; }
+  .reading-body { overflow-wrap: anywhere; }
 }
 
 /* Duolingo-inspired course path */
