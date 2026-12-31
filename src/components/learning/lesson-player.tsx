@@ -217,7 +217,7 @@ export function LessonPlayer({ id }: { id: string }) {
     <LessonReaction.Provider value={react}>
     <CheckSlot.Provider value={checkInFooter ? slot : null}>
       <header className="lesson-bar">
-        <Link className="lesson-close" href="/study-plan" aria-label="Thoát về lộ trình"><X size={23} /></Link>
+        <Link className="lesson-close" href={`/study-plan?lesson=${encodeURIComponent(id)}`} aria-label="Thoát về bài vừa học trên lộ trình"><X size={23} /></Link>
         <div className="lesson-meter" role="progressbar" aria-label="Vị trí trong điểm học" aria-valuemin={1} aria-valuemax={point.length}
           aria-valuenow={part}>
           {point.map(item => <span key={item.id} className={item.part < part || (finished && item.part === part) ? "filled" : item.part === part ? "now" : ""} />)}

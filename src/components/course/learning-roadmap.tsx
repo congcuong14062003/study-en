@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Check, ChevronDown, Crown, FastForward, Flag, Globe2, Headphones, Loader2, LockKeyhole, Mic2, Route, Sparkles, Star, Target, Trophy } from "lucide-react";
 import { toast } from "sonner";
@@ -36,12 +36,41 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
   const [chosenStage, setChosenStage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const router = useRouter();
+  const restoredLesson = useRef<string | null>(null);
+  const [returnedPoint, setReturnedPoint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data || loading) return;
+    const lessonId = new URLSearchParams(window.location.search).get("lesson");
+    if (!lessonId || restoredLesson.current === lessonId) return;
+    for (const stage of data.stages) {
+      for (const unit of stage.units) {
+        const group = lessonPoints(unit.nodes).find(items => items.some(item => item.id === lessonId));
+        if (!group) continue;
+        const target = document.getElementById(`roadmap-point-${group[0].id}`);
+        if (!target) return;
+        setChosenStage(stage.id);
+        setReturnedPoint(group[0].id);
+        // Wait for the selected-stage styles and the route's scroll reset to settle.
+        let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
+          restoredLesson.current = lessonId;
+          target.scrollIntoView({ block: "center", behavior: "instant" });
+          target.querySelector<HTMLButtonElement>(".roadmap-node")?.focus({ preventScroll: true });
+        }); });
+        return () => cancelAnimationFrame(frame);
+      }
+    }
+  }, [data, loading]);
   async function start(lessonId?: string, mode: "start" | "jump" = "start") {
     if (busy) return;
     if (!signedIn) { router.push("/login?callbackUrl=%2Fstudy-plan"); return; }
     setBusy(lessonId || "next");
     try {
       const result = await api<{ href: string }>(`/roadmap/${mode}`, { method: "POST", body: JSON.stringify({ lessonId }) });
+      if (lessonId) {
+        const returnUrl = new URL(window.location.href);
+        returnUrl.searchParams.set("lesson", lessonId);
+        window.history.replaceState(window.history.state, "", returnUrl);
+      }
       router.push(result.href);
     } catch (reason) { toast.error((reason as Error).message); refresh(); }
     finally { setBusy(null); }
@@ -94,7 +123,7 @@ export function LearningRoadmap({ signedIn, withLanguages = false }: { signedIn:
                   const Icon = node.state === "completed" ? Check : node.state === "skipped" ? FastForward : node.state === "premium" ? Crown : index === points.length - 1 ? Trophy : [BookOpen, Headphones, Mic2, Sparkles, Star][index % 5];
                   const label = node.state === "completed" ? "Đã hoàn thành · Ôn lại" : node.state === "skipped" ? "Đã học vượt · Ôn lại" : node.state === "current" ? node.unlockedByCheckpoint ? "Đã mở bằng học vượt" : "Bài tiếp theo" : node.state === "premium" ? "Cần Premium" : "Học bài trước hoặc chọn Học vượt ở đầu khóa";
                   const scene = companionScenes[(sceneOffset + (index === 4 ? 1 : 0)) % companionScenes.length];
-                  return <li key={node.id} className={`roadmap-stop ${node.state}`} style={{ "--roadmap-bend": `${[0, -58, -83, -26, 55, 80][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
+                  return <li id={`roadmap-point-${group[0].id}`} key={group[0].id} className={`roadmap-stop ${node.state} ${returnedPoint === group[0].id ? "returned-point" : ""}`} style={{ "--roadmap-bend": `${[0, -58, -83, -26, 55, 80][index % 6]}px` } as React.CSSProperties} aria-current={node.state === "current" ? "step" : undefined}>
                     <div className="roadmap-stop-orbit">{node.state === "current" && <span className="roadmap-start-label">{done ? "HỌC TIẾP" : "BẮT ĐẦU"}</span>}
                       <button type="button" className="roadmap-node" disabled={Boolean(busy) || !canOpen} onClick={() => setPointId(group[0].id)} aria-label={`${title} · ${done}/${group.length} bài hoàn thành. ${label}`} title={label}>
                         {busy === node.id ? <Loader2 className="spin" size={26} /> : <Icon size={28} strokeWidth={3} />}
